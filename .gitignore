@@ -1,0 +1,14 @@
+node_modules
+dist
+out
+.flowmotion
+.flowmotion-vite
+*.mp4
+*.gif
+coverage
+.env
+.env.*
+*.db
+*.db-wal
+*.db-shm
+*.log

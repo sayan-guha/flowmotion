@@ -1,0 +1,91 @@
+{
+  "name": "flowmotion",
+  "version": "0.1.0",
+  "description": "Open-source React + Vite programmatic video animation framework, Studio, and Playwright + FFmpeg renderer.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "flowmotion": "./dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./player": {
+      "types": "./dist/player/index.d.ts",
+      "import": "./dist/player/index.js"
+    },
+    "./studio": {
+      "types": "./dist/studio/index.d.ts",
+      "import": "./dist/studio/index.js"
+    },
+    "./renderer": {
+      "types": "./dist/renderer/index.d.ts",
+      "import": "./dist/renderer/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli/index.d.ts",
+      "import": "./dist/cli/index.js"
+    },
+    "./themes": {
+      "types": "./dist/themes/index.d.ts",
+      "import": "./dist/themes/index.js"
+    },
+    "./themes/stick": {
+      "types": "./dist/themes/stick/index.d.ts",
+      "import": "./dist/themes/stick/index.js"
+    },
+    "./themes/conversation": {
+      "types": "./dist/themes/conversation/index.d.ts",
+      "import": "./dist/themes/conversation/index.js"
+    },
+    "./themes/text-image": {
+      "types": "./dist/themes/text-image/index.d.ts",
+      "import": "./dist/themes/text-image/index.js"
+    },
+    "./themes/charts": {
+      "types": "./dist/themes/charts/index.d.ts",
+      "import": "./dist/themes/charts/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/core tests/renderer",
+    "test:e2e": "vitest run tests/e2e",
+    "studio:example": "node dist/cli/index.js studio examples/basic/src/index.tsx"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "commander": "^13.1.0",
+    "ffmpeg-static": "^5.2.0",
+    "picocolors": "^1.1.1",
+    "playwright": "^1.50.0",
+    "unpdf": "^3.0.0",
+    "vite": "^6.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.2.0",
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^26.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tsup": "^8.4.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}

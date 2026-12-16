@@ -1,0 +1,147 @@
+export type {
+  AiChatMessage,
+  AiChatResponseType,
+  AiChatStage,
+  AiClarifyingQuestion,
+  AiGenerateRequest,
+  AiGenerateResponse,
+  AiImageInput,
+  AiListModelsRequest,
+  AiListModelsResponse,
+  AiModelOption,
+  AiPromptAttachment,
+  AiProviderCallInput,
+  AiProviderCallResult,
+  AiProviderHandler,
+  AiProviderId,
+  AiProviderSettings,
+  AiStatusResponse,
+  AiTargetElement,
+  AiTtsCallInput,
+  AiTtsCallResult,
+  AiTtsHandler,
+  AiTtsRequest,
+  AiTtsResponse,
+  AiTtsSampleRequest,
+  AiTtsSampleResponse,
+  AppliedFileChange,
+  CompositionSourceResponse,
+  DeleteCompositionRequest,
+  DeleteCompositionResponse,
+  DeleteNarrationRequest,
+  DeleteNarrationResponse,
+  DirectTextEditRequest,
+  DirectTextEditResponse,
+  GeneratedFileEdit,
+  NewVideoRequest,
+  NewVideoResponse,
+  NewVideoThemeId,
+  OpenAiTtsModel,
+  OpenAiTtsVoice,
+  ParsedAiPayload,
+  PersistedChatEntry,
+  PersistedNarrationItem,
+  PersistedUploadedFile,
+  PersistedVideoRecord,
+  ProjectContext,
+  ProjectContextFile,
+  ProviderStatus,
+  SavedAttachmentInfo,
+  StoryboardScene,
+  ThemeComplianceSummary,
+  UpdateNarrationRequest,
+  UpdateNarrationResponse,
+  VideoLibraryItem,
+  VideoStoryboard,
+} from './types.js';
+
+export { AI_PROVIDER_META, callAiProvider, getProviderStatuses, listAiModels } from './providers.js';
+export { buildFlowmotionSystemPrompt, parseAiResponse } from './prompt.js';
+export {
+  buildQuestionsSystemPrompt,
+  buildStoryboardSystemPrompt,
+  formatStoryboardForCodegenPrompt,
+  normalizeStoryboard,
+  parseQuestionsResponse,
+  parseStoryboardResponse,
+} from './planning.js';
+export {
+  DEFAULT_NARRATION_GAP_SECONDS,
+  estimateNarrationDurationFrames,
+  scheduleNonOverlappingNarrations,
+  syncAnimationTimingsToNarrations,
+  updateCompositionDurationInRootSource,
+} from './narration-sync.js';
+export type { NarrationClipInput, ScheduledNarrationTiming } from './narration-sync.js';
+export {
+  DEFAULT_VIDEO_LANGUAGE,
+  VIDEO_LANGUAGE_OPTIONS,
+  buildLanguageSystemSection,
+  buildLanguageUserPromptReminder,
+  getLanguageSlug,
+  getLocalizedStarterCopy,
+  getLocalizedVoiceSampleText,
+  normalizeVideoLanguage,
+} from './languages.js';
+export type { LocalizedStarterCopy, VideoLanguageOption } from './languages.js';
+export {
+  THEME_ENFORCEMENT_SPECS,
+  buildThemeCorrectionPrompt,
+  buildThemeSystemSection,
+  buildThemeUserPromptReminder,
+  inferThemeFromSource,
+  validateThemeCompliance,
+} from './theme-specs.js';
+export type { ThemeComplianceResult, ThemeEnforcementSpec, ThemePrimitiveSpec } from './theme-specs.js';
+export {
+  OPENAI_TTS_MODELS,
+  OPENAI_TTS_VOICES,
+  extractNarrativeSegmentsFromTsx,
+  generateOpenAiSpeech,
+  generateOpenAiVoiceSample,
+  getVoiceSampleText,
+  injectNarrationAudioIntoSource,
+  removeNarrationFromSource,
+  resolveVoiceSamplePath,
+  updateNarrationInSource,
+} from './tts.js';
+export {
+  DirectTextEditNotFoundError,
+  applyDirectTextEdit,
+  replaceDefaultPropTextInRoot,
+  replaceTextInTsxSource,
+} from './text-edit.js';
+export {
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_BYTES,
+  MAX_EXTRACTED_TEXT_CHARS,
+  extractPdfText,
+  processPromptAttachments,
+  sanitizeUploadFilename,
+} from './attachments.js';
+export type { ProcessedAttachmentsResult } from './attachments.js';
+export {
+  SnapshotAccessError,
+  WorkspaceSnapshotStore,
+  createNewVideoInWorkspace,
+  deleteCompositionFromWorkspace,
+  deleteCompositionsForUser,
+  insertCompositionIntoRootSource,
+  removeCompositionFromRootSource,
+  resetWorkspaceForNewVideo,
+  resolveUniqueCompositionId,
+  sanitizeCompositionId,
+  scanProjectContext,
+  validateProjectRelativePath,
+} from './workspace.js';
+export {
+  StudioSessionStore,
+  buildPersistedFilesPromptContext,
+  inferMimeFromFilename,
+  migrateLegacySessionsToUser,
+  moveUserSessionsToUser,
+  resolvePersistedUploadPath,
+  sanitizeUserNamespace,
+  savedAssetsToUploadedFiles,
+} from './sessions.js';
+export { STUDIO_AI_BASE_PATH, createStudioAiMiddleware } from './middleware.js';

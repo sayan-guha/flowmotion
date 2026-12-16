@@ -1,0 +1,341 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Composition } from '../../src/core/index.js';
+import { StudioApp } from '../../src/studio/index.js';
+
+function AdminComp() {
+  return <div>Admin Composition</div>;
+}
+
+function MemberComp() {
+  return <div>Member Composition</div>;
+}
+
+function DualUserRoot() {
+  return (
+    <>
+      <Composition
+        id="AdminVideo"
+        component={AdminComp}
+        width={640}
+        height={360}
+        fps={30}
+        durationInFrames={30}
+      />
+      <Composition
+        id="MemberVideo"
+        component={MemberComp}
+        width={640}
+        height={360}
+        fps={30}
+        durationInFrames={30}
+      />
+    </>
+  );
+}
+
+describe('StudioApp AuthGate, Strict Scoping & Admin User Management UI', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('renders First-Run Admin setup, signs into Studio, and opens Admin User Management modal', async () => {
+    let currentUser: {
+      id: string;
+      username: string;
+      email: string;
+      displayName: string;
+      role: 'admin' | 'member';
+      status: 'active' | 'disabled';
+      createdAt: number;
+      updatedAt: number;
+      lastLoginAt: number | null;
+    } | null = null;
+    let initialized = false;
+    let selfSignupEnabled = false;
+    const usersList: Array<{
+      id: string;
+      username: string;
+      email: string;
+      displayName: string;
+      role: 'admin' | 'member';
+      status: 'active' | 'disabled';
+      createdAt: number;
+      updatedAt: number;
+      lastLoginAt: number | null;
+      videoCount: number;
+    }> = [
+      {
+        id: 'u-admin',
+        username: 'admin',
+        email: 'admin@example.com',
+        displayName: 'Admin User',
+        role: 'admin',
+        status: 'active',
+        createdAt: 1000,
+        updatedAt: 1000,
+        lastLoginAt: 1000,
+        videoCount: 1,
+      },
+    ];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+
+        if (url.endsWith('/__flowmotion/api/auth/status')) {
+          return new Response(
+            JSON.stringify({
+              authEnabled: true,
+              initialized,
+              selfSignupEnabled,
+              user: currentUser,
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/auth/setup') && method === 'POST') {
+          initialized = true;
+          currentUser = { ...usersList[0]! };
+          return new Response(
+            JSON.stringify({ user: currentUser, initialized: true, selfSignupEnabled }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/videos')) {
+          return new Response(
+            JSON.stringify({
+              videos: [{ compositionId: 'AdminVideo', messageCount: 0, uploadCount: 0, uploadedFiles: [] }],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/status')) {
+          return new Response(
+            JSON.stringify({
+              defaultProvider: 'gemini',
+              projectRoot: '/project',
+              providers: [
+                {
+                  id: 'gemini',
+                  label: 'Google Gemini',
+                  configured: true,
+                  defaultModel: 'gemini-2.5-flash',
+                  envVar: 'GEMINI_API_KEY',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.includes('/__flowmotion/api/auth/admin/users') && method === 'GET') {
+          return new Response(
+            JSON.stringify({ users: usersList, selfSignupEnabled }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/auth/admin/users') && method === 'POST') {
+          const body = JSON.parse(String(init?.body ?? '{}')) as {
+            username: string;
+            email: string;
+            displayName: string;
+            role: 'admin' | 'member';
+          };
+          const created = {
+            id: 'u-alice',
+            username: body.username,
+            email: body.email,
+            displayName: body.displayName,
+            role: body.role,
+            status: 'active' as const,
+            createdAt: 2000,
+            updatedAt: 2000,
+            lastLoginAt: null,
+            videoCount: 0,
+          };
+          usersList.push(created);
+          return new Response(JSON.stringify({ user: created }), { status: 201 });
+        }
+
+        if (url.endsWith('/__flowmotion/api/auth/admin/settings') && method === 'PATCH') {
+          const body = JSON.parse(String(init?.body ?? '{}')) as { selfSignupEnabled: boolean };
+          selfSignupEnabled = body.selfSignupEnabled;
+          return new Response(JSON.stringify({ selfSignupEnabled }), { status: 200 });
+        }
+
+        if (url.includes('/__flowmotion/api/auth/admin/audit-logs')) {
+          return new Response(
+            JSON.stringify({
+              logs: [
+                {
+                  id: 'log-1',
+                  timestamp: Date.now(),
+                  actorUserId: 'u-admin',
+                  actorUsername: 'admin',
+                  action: 'auth.setup_admin',
+                  targetType: 'user',
+                  targetId: 'u-admin',
+                  details: null,
+                  ipAddress: '127.0.0.1',
+                },
+              ],
+              total: 1,
+            }),
+            { status: 200 },
+          );
+        }
+
+        return new Response('{}', { status: 404 });
+      }),
+    );
+
+    render(<StudioApp rootComponent={DualUserRoot} />);
+
+    // First-run setup gate appears
+    expect(await screen.findByText('Initial Admin Setup')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Display Name'), { target: { value: 'Admin User' } });
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'admin' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'admin@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'AdminPassword123!' } });
+    fireEvent.change(screen.getByLabelText('Confirm Password'), {
+      target: { value: 'AdminPassword123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Admin Account' }));
+
+    // Enters Studio and strictly shows AdminVideo (not MemberVideo)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'User account menu' })).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(screen.getByText('AdminVideo')).toBeTruthy();
+    });
+    expect(screen.queryByText('MemberVideo')).toBeNull();
+
+    // Open Admin User Management modal
+    fireEvent.click(screen.getByRole('button', { name: 'User account menu' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Manage Users' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'User Management' });
+    expect(within(dialog).getByText('Admin User')).toBeTruthy();
+
+    // Toggle self-signup
+    const signupCheckbox = within(dialog).getByLabelText('Allow self-signup') as HTMLInputElement;
+    expect(signupCheckbox.checked).toBe(false);
+    fireEvent.click(signupCheckbox);
+    expect(await within(dialog).findByText('Member self-signup enabled.')).toBeTruthy();
+
+    // Create a Member user
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Create User' }));
+    fireEvent.change(within(dialog).getByLabelText('Display Name'), {
+      target: { value: 'Alice Creator' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Username'), { target: { value: 'alice' } });
+    fireEvent.change(within(dialog).getByLabelText('Email Address'), {
+      target: { value: 'alice@example.com' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Initial Password'), {
+      target: { value: 'AlicePass123!' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create User' }));
+    expect(await within(dialog).findByText('Created member "alice".')).toBeTruthy();
+
+    // Switch to Audit Log tab
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Audit Log' }));
+    expect(await within(dialog).findByText('auth.setup_admin')).toBeTruthy();
+  });
+
+  it('hides Admin controls for Members and enforces Login Gate + strict empty workspace', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+
+        if (url.endsWith('/__flowmotion/api/auth/status')) {
+          return new Response(
+            JSON.stringify({
+              authEnabled: true,
+              initialized: true,
+              selfSignupEnabled: false,
+              user: null,
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/auth/login') && method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              initialized: true,
+              selfSignupEnabled: false,
+              user: {
+                id: 'u-bob',
+                username: 'bob',
+                email: 'bob@example.com',
+                displayName: 'Bob Member',
+                role: 'member',
+                status: 'active',
+                createdAt: 1000,
+                updatedAt: 1000,
+                lastLoginAt: 1000,
+              },
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/videos')) {
+          return new Response(JSON.stringify({ videos: [] }), { status: 200 });
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/status')) {
+          return new Response(
+            JSON.stringify({
+              defaultProvider: 'gemini',
+              projectRoot: '/project',
+              providers: [],
+            }),
+            { status: 200 },
+          );
+        }
+
+        return new Response('{}', { status: 404 });
+      }),
+    );
+
+    render(<StudioApp rootComponent={DualUserRoot} />);
+
+    expect(await screen.findByText('Workspace Access')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Create Account' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Username or Email'), { target: { value: 'bob' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'BobPass123!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    // Signed in as Member with 0 videos: neither AdminVideo nor MemberVideo shown
+    expect(await screen.findByText('No Videos in Your Workspace Yet')).toBeTruthy();
+    expect(screen.queryByText('AdminVideo')).toBeNull();
+    expect(screen.queryByText('MemberVideo')).toBeNull();
+
+    // User menu does NOT expose Manage Users to Members
+    fireEvent.click(screen.getByRole('button', { name: 'User account menu' }));
+    expect(await screen.findByRole('menuitem', { name: 'Profile & Security' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Manage Users' })).toBeNull();
+  });
+});
