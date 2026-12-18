@@ -73,6 +73,7 @@ export interface SceneElementsTrayProps {
   activeCompositionId?: string;
   apiBase?: string;
   storageNamespace?: string;
+  canManageAiSettings?: boolean;
   onToggleWysiwyg: () => void;
   onSelectElement: (element: ScannedSceneElement | null) => void;
   onSelectNarration?: (narration: PersistedNarrationItem | null) => void;
@@ -99,6 +100,7 @@ export function SceneElementsTray({
   activeCompositionId,
   apiBase = '',
   storageNamespace,
+  canManageAiSettings = true,
   onToggleWysiwyg,
   onSelectElement,
   onSelectNarration,
@@ -656,19 +658,25 @@ export function SceneElementsTray({
                     </div>
                   )}
 
-                  <div className="fm-narration-field" style={{ width: 170 }}>
-                    <label className="fm-kv-label" htmlFor="fm-tts-apikey">
-                      OpenAI Key
-                    </label>
-                    <input
-                      id="fm-tts-apikey"
-                      type="password"
-                      className="fm-search-input"
-                      placeholder="Uses env or AI settings"
-                      value={narrationApiKey}
-                      onChange={(e) => setNarrationApiKey(e.target.value)}
-                    />
-                  </div>
+                  {canManageAiSettings ? (
+                    <div className="fm-narration-field" style={{ width: 170 }}>
+                      <label className="fm-kv-label" htmlFor="fm-tts-apikey">
+                        OpenAI Key
+                      </label>
+                      <input
+                        id="fm-tts-apikey"
+                        type="password"
+                        className="fm-search-input"
+                        placeholder="Uses env or AI settings"
+                        value={narrationApiKey}
+                        onChange={(e) => setNarrationApiKey(e.target.value)}
+                      />
+                    </div>
+                  ) : (
+                    <span className="fm-comp-sub" style={{ alignSelf: 'center' }}>
+                      Using administrator OpenAI API key
+                    </span>
+                  )}
                 </div>
               )}
 

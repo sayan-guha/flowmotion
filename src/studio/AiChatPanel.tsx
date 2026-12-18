@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react';
 import type {
+  AdminAiSettingsResponse,
   AiChatMessage,
   AiChatResponseType,
   AiChatStage,
@@ -19,6 +20,7 @@ import type {
   PersistedUploadedFile,
   PersistedVideoRecord,
   ProviderStatus,
+  PublicAdminAiSettings,
   SavedAttachmentInfo,
   ThemeComplianceSummary,
   VideoStoryboard,
@@ -219,6 +221,8 @@ export interface AiChatPanelProps {
   onVideoActivity?: (compositionId?: string) => void;
   apiBase?: string;
   storageNamespace?: string;
+  canManageAiSettings?: boolean;
+  adminManagedAi?: boolean;
 }
 
 interface LocalVideoSessionCache {
@@ -277,6 +281,8 @@ export function AiChatPanel({
   onVideoActivity,
   apiBase = '',
   storageNamespace,
+  canManageAiSettings = true,
+  adminManagedAi = false,
 }: AiChatPanelProps) {
   const activeKey = activeCompositionId || '__default__';
   const settingsKey = scopeKey(SETTINGS_STORAGE_KEY, storageNamespace);
@@ -335,6 +341,14 @@ export function AiChatPanel({
     reverted?: boolean;
   } | null>(null);
   const [revertingReset, setRevertingReset] = useState(false);
+  const [serverAdminSettings, setServerAdminSettings] = useState<PublicAdminAiSettings | null>(
+    null,
+  );
+  const [serverCanManage, setServerCanManage] = useState<boolean | null>(null);
+  const [isSavingAdminSettings, setIsSavingAdminSettings] = useState(false);
+  const [adminSaveNotice, setAdminSaveNotice] = useState<string | null>(null);
+  const [adminSaveError, setAdminSaveError] = useState<string | null>(null);
+  const effectiveCanManage = serverCanManage ?? canManageAiSettings;
 
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -371,9 +385,40 @@ export function AiChatPanel({
         const data = (await res.json()) as AiStatusResponse;
         if (cancelled || !Array.isArray(data.providers) || data.providers.length === 0) return;
         setProviders(data.providers);
+        if (typeof data.canManageAiSettings === 'boolean') {
+          setServerCanManage(data.canManageAiSettings);
+        }
+        if (data.adminSettings !== undefined) {
+          setServerAdminSettings(data.adminSettings ?? null);
+        }
+        const canEdit =
+          typeof data.canManageAiSettings === 'boolean'
+            ? data.canManageAiSettings
+            : canManageAiSettings;
+        if (data.adminSettings) {
+          const adminCfg = data.adminSettings;
+          if (!canEdit) {
+            setSettings({
+              provider: adminCfg.provider,
+              model: adminCfg.model,
+              temperature: adminCfg.temperature,
+            });
+            return;
+          }
+          setSettings((prev) => ({
+            ...prev,
+            provider: adminCfg.provider,
+            ...(adminCfg.model ? { model: adminCfg.model } : {}),
+            ...(adminCfg.baseUrl ? { baseUrl: adminCfg.baseUrl } : {}),
+            ...(adminCfg.temperature !== undefined ? { temperature: adminCfg.temperature } : {}),
+          }));
+          return;
+        }
         setSettings((prev) => {
-          const hasStored = Boolean(safeReadStorage<AiProviderSettings | null>('local', settingsKey, null));
-          if (hasStored) return prev;
+          const hasStored = Boolean(
+            safeReadStorage<AiProviderSettings | null>('local', settingsKey, null),
+          );
+          if (hasStored && canEdit) return prev;
           return { ...prev, provider: data.defaultProvider };
         });
       })
@@ -383,7 +428,7 @@ export function AiChatPanel({
     return () => {
       cancelled = true;
     };
-  }, [apiBase, settingsKey]);
+  }, [apiBase, canManageAiSettings, settingsKey, storageNamespace]);
 
   const prevNamespaceRef = useRef(storageNamespace);
   useEffect(() => {
@@ -552,9 +597,11 @@ export function AiChatPanel({
   const canFetchModels =
     settings.provider === 'ollama' ||
     activeProviderMeta.configured ||
-    Boolean(settings.apiKey?.trim());
+    Boolean(settings.apiKey?.trim()) ||
+    Boolean(serverAdminSettings?.configuredProviders?.includes(settings.provider));
 
   const fetchModels = useCallback(async () => {
+    if (!effectiveCanManage) return;
     setIsLoadingModels(true);
     setModelsError(null);
     try {
@@ -578,17 +625,67 @@ export function AiChatPanel({
     } finally {
       setIsLoadingModels(false);
     }
-  }, [apiBase, settings.provider, settings.apiKey, settings.baseUrl]);
+  }, [apiBase, effectiveCanManage, settings.provider, settings.apiKey, settings.baseUrl]);
 
   useEffect(() => {
-    if (!showSettings || !canFetchModels) {
+    if (!showSettings || !effectiveCanManage || !canFetchModels) {
       return;
     }
     const timer = window.setTimeout(() => {
       void fetchModels();
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [showSettings, canFetchModels, fetchModels]);
+  }, [showSettings, effectiveCanManage, canFetchModels, fetchModels]);
+
+  const handleSaveAdminSettings = useCallback(
+    async (clearKey = false) => {
+      if (!effectiveCanManage || isSavingAdminSettings) return;
+      setIsSavingAdminSettings(true);
+      setAdminSaveNotice(null);
+      setAdminSaveError(null);
+      try {
+        const res = await fetch(`${apiBase}/__flowmotion/api/ai/admin-settings`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: settings.provider,
+            model: settings.model?.trim() || undefined,
+            ...(clearKey
+              ? { clearApiKey: true }
+              : settings.apiKey?.trim()
+                ? { apiKey: settings.apiKey.trim() }
+                : {}),
+            baseUrl: settings.baseUrl,
+            temperature: settings.temperature ?? null,
+          }),
+        });
+        const data = (await res.json()) as Partial<AdminAiSettingsResponse> & { error?: string };
+        if (!res.ok) {
+          throw new Error(data.error || `Failed to save workspace AI settings (${res.status})`);
+        }
+        if (Array.isArray(data.providers) && data.providers.length > 0) {
+          setProviders(data.providers);
+        }
+        if (data.settings !== undefined) {
+          setServerAdminSettings(data.settings ?? null);
+        }
+        setSettings((prev) => ({
+          ...prev,
+          apiKey: '',
+        }));
+        setAdminSaveNotice(
+          clearKey
+            ? 'Cleared saved API key for this provider.'
+            : 'Saved globally for all workspace users.',
+        );
+      } catch (err) {
+        setAdminSaveError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setIsSavingAdminSettings(false);
+      }
+    },
+    [apiBase, effectiveCanManage, isSavingAdminSettings, settings],
+  );
 
   const classifyAndReadFile = async (file: File): Promise<PendingAttachment> => {
     if (file.size > MAX_UI_FILE_BYTES) {
@@ -847,17 +944,19 @@ export function AiChatPanel({
       try {
         let storedOpenAiKey = '';
         let storedOpenAiBaseUrl = '';
-        try {
-          if (settings.provider === 'openai' && settings.apiKey) {
-            storedOpenAiKey = settings.apiKey;
-            if (settings.baseUrl) storedOpenAiBaseUrl = settings.baseUrl;
+        if (effectiveCanManage) {
+          try {
+            if (settings.provider === 'openai' && settings.apiKey) {
+              storedOpenAiKey = settings.apiKey;
+              if (settings.baseUrl) storedOpenAiBaseUrl = settings.baseUrl;
+            }
+            const ttsKey = window.localStorage.getItem(ttsKeyStorage);
+            if (ttsKey && !storedOpenAiKey) {
+              storedOpenAiKey = ttsKey;
+            }
+          } catch {
+            // Ignore storage errors
           }
-          const ttsKey = window.localStorage.getItem(ttsKeyStorage);
-          if (ttsKey && !storedOpenAiKey) {
-            storedOpenAiKey = ttsKey;
-          }
-        } catch {
-          // Ignore storage errors
         }
 
         const res = await fetch(`${apiBase}/__flowmotion/api/ai/chat`, {
@@ -869,13 +968,17 @@ export function AiChatPanel({
             ...(storyboardPayload ? { storyboard: storyboardPayload } : {}),
             history: historyPayload,
             activeCompositionId,
-            settings,
+            ...(effectiveCanManage ? { settings } : {}),
             targetElement: resolvedTarget,
             theme: activeTheme,
             strictTheme: activeTheme !== 'blank' ? strictTheme : false,
             language: activeLanguage,
-            openaiApiKey: storedOpenAiKey || undefined,
-            openaiBaseUrl: storedOpenAiBaseUrl || undefined,
+            ...(effectiveCanManage
+              ? {
+                  openaiApiKey: storedOpenAiKey || undefined,
+                  openaiBaseUrl: storedOpenAiBaseUrl || undefined,
+                }
+              : {}),
             attachments:
               attachmentsToSend.length > 0
                 ? attachmentsToSend.map(({ name, mimeType, dataBase64, size }) => ({
@@ -1051,6 +1154,7 @@ export function AiChatPanel({
       strictTheme,
       activeLanguage,
       settings,
+      effectiveCanManage,
       storageNamespace,
       activeTasksByComp,
       syncEntriesToServer,
@@ -1194,7 +1298,9 @@ export function AiChatPanel({
         <div className="fm-chat-provider-pill" title="Active AI model">
           <span
             className={`fm-status-dot ${
-              activeProviderMeta.configured || Boolean(settings.apiKey?.trim())
+              activeProviderMeta.configured ||
+              Boolean(settings.apiKey?.trim()) ||
+              Boolean(serverAdminSettings?.configuredProviders?.includes(settings.provider))
                 ? 'ready'
                 : 'missing'
             }`}
@@ -1232,132 +1338,165 @@ export function AiChatPanel({
       {/* Provider Settings Drawer — Compact 2-Column Grid (Zero Inner Scrollbar) */}
       {showSettings && (
         <div className="fm-settings-box">
-          <div className="fm-settings-grid">
-            <div className="fm-settings-row">
-              <label className="fm-kv-label" htmlFor="fm-ai-provider">
-                Provider
-              </label>
-              <select
-                id="fm-ai-provider"
-                className="fm-select"
-                value={settings.provider}
-                onChange={(e) => {
-                  const nextProvider = e.target.value as AiProviderId;
-                  const nextMeta = providers.find((p) => p.id === nextProvider);
-                  setSettings((prev) => ({
-                    ...prev,
-                    provider: nextProvider,
-                    model: '',
-                    baseUrl: nextMeta?.defaultBaseUrl ?? '',
-                  }));
-                  setAvailableModels([]);
-                  setModelsError(null);
-                  setUseCustomModel(false);
-                }}
-              >
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label} {p.configured ? '(env ready)' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="fm-settings-row">
-              <div className="fm-props-header">
-                <label className="fm-kv-label" htmlFor="fm-ai-model">
-                  Model
-                </label>
-                <div style={{ display: 'flex', gap: 3 }}>
-                  {availableModels.length > 0 && (
-                    <button
-                      type="button"
-                      className={`fm-btn ${useCustomModel ? 'active' : ''}`}
-                      onClick={() => setUseCustomModel((v) => !v)}
-                      style={{ padding: '1px 5px', fontSize: 10 }}
-                    >
-                      {useCustomModel ? 'List' : 'Custom'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="fm-btn"
-                    disabled={isLoadingModels || !canFetchModels}
-                    onClick={() => void fetchModels()}
-                    style={{ padding: '1px 5px', fontSize: 10 }}
-                    title="Fetch available models for this key"
+          {effectiveCanManage ? (
+            <>
+              <div className="fm-settings-grid">
+                <div className="fm-settings-row">
+                  <label className="fm-kv-label" htmlFor="fm-ai-provider">
+                    Provider
+                  </label>
+                  <select
+                    id="fm-ai-provider"
+                    className="fm-select"
+                    value={settings.provider}
+                    onChange={(e) => {
+                      const nextProvider = e.target.value as AiProviderId;
+                      const nextMeta = providers.find((p) => p.id === nextProvider);
+                      setSettings((prev) => ({
+                        ...prev,
+                        provider: nextProvider,
+                        model: '',
+                        baseUrl: nextMeta?.defaultBaseUrl ?? '',
+                      }));
+                      setAvailableModels([]);
+                      setModelsError(null);
+                      setUseCustomModel(false);
+                      setAdminSaveNotice(null);
+                    }}
                   >
-                    {isLoadingModels ? 'Loading...' : 'Refresh'}
-                  </button>
+                    {providers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label} {p.configured ? '(ready)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="fm-settings-row">
+                  <div className="fm-props-header">
+                    <label className="fm-kv-label" htmlFor="fm-ai-model">
+                      Model
+                    </label>
+                    <div style={{ display: 'flex', gap: 3 }}>
+                      {availableModels.length > 0 && (
+                        <button
+                          type="button"
+                          className={`fm-btn ${useCustomModel ? 'active' : ''}`}
+                          onClick={() => setUseCustomModel((v) => !v)}
+                          style={{ padding: '1px 5px', fontSize: 10 }}
+                        >
+                          {useCustomModel ? 'List' : 'Custom'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="fm-btn"
+                        disabled={isLoadingModels || !canFetchModels}
+                        onClick={() => void fetchModels()}
+                        style={{ padding: '1px 5px', fontSize: 10 }}
+                        title="Fetch available models for this key"
+                      >
+                        {isLoadingModels ? 'Loading...' : 'Refresh'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {availableModels.length > 0 && !useCustomModel ? (
+                    <select
+                      id="fm-ai-model"
+                      className="fm-select"
+                      value={settings.model?.trim() || activeProviderMeta.defaultModel}
+                      onChange={(e) => setSettings((prev) => ({ ...prev, model: e.target.value }))}
+                    >
+                      {!availableModels.some(
+                        (m) => m.id === (settings.model?.trim() || activeProviderMeta.defaultModel),
+                      ) && (
+                        <option value={settings.model?.trim() || activeProviderMeta.defaultModel}>
+                          {settings.model?.trim() || activeProviderMeta.defaultModel} (default)
+                        </option>
+                      )}
+                      {availableModels.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label && m.label !== m.id ? `${m.label} (${m.id})` : m.id}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id="fm-ai-model"
+                      type="text"
+                      className="fm-search-input"
+                      placeholder={activeProviderMeta.defaultModel}
+                      value={settings.model ?? ''}
+                      onChange={(e) => setSettings((prev) => ({ ...prev, model: e.target.value }))}
+                    />
+                  )}
                 </div>
               </div>
 
-              {availableModels.length > 0 && !useCustomModel ? (
-                <select
-                  id="fm-ai-model"
-                  className="fm-select"
-                  value={settings.model?.trim() || activeProviderMeta.defaultModel}
-                  onChange={(e) => setSettings((prev) => ({ ...prev, model: e.target.value }))}
-                >
-                  {!availableModels.some(
-                    (m) => m.id === (settings.model?.trim() || activeProviderMeta.defaultModel),
-                  ) && (
-                    <option value={settings.model?.trim() || activeProviderMeta.defaultModel}>
-                      {settings.model?.trim() || activeProviderMeta.defaultModel} (default)
-                    </option>
-                  )}
-                  {availableModels.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label && m.label !== m.id ? `${m.label} (${m.id})` : m.id}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="fm-ai-model"
-                  type="text"
-                  className="fm-search-input"
-                  placeholder={activeProviderMeta.defaultModel}
-                  value={settings.model ?? ''}
-                  onChange={(e) => setSettings((prev) => ({ ...prev, model: e.target.value }))}
-                />
+              {modelsError && (
+                <span style={{ fontSize: 10.5, color: '#f5b4b4' }}>{modelsError}</span>
               )}
-            </div>
-          </div>
+              {!modelsError && availableModels.length > 0 && (
+                <span className="fm-comp-sub">
+                  {availableModels.length} model(s) available for this key
+                </span>
+              )}
 
-          {modelsError && (
-            <span style={{ fontSize: 10.5, color: '#f5b4b4' }}>{modelsError}</span>
-          )}
-          {!modelsError && availableModels.length > 0 && (
-            <span className="fm-comp-sub">
-              {availableModels.length} model(s) available for this key
-            </span>
-          )}
+              {settings.provider !== 'ollama' && (
+                <div
+                  className={
+                    settings.provider === 'openai' ? 'fm-settings-grid' : 'fm-settings-row'
+                  }
+                >
+                  <div className="fm-settings-row">
+                    <label className="fm-kv-label" htmlFor="fm-ai-key">
+                      API Key{' '}
+                      <span style={{ textTransform: 'none', opacity: 0.75 }}>
+                        (
+                        {serverAdminSettings?.configuredProviders?.includes(settings.provider)
+                          ? 'saved for workspace'
+                          : activeProviderMeta.configured
+                            ? 'env'
+                            : activeProviderMeta.envVar}
+                        )
+                      </span>
+                    </label>
+                    <input
+                      id="fm-ai-key"
+                      type="password"
+                      className="fm-search-input"
+                      placeholder={
+                        serverAdminSettings?.configuredProviders?.includes(settings.provider)
+                          ? '•••••••• (saved for all users)'
+                          : activeProviderMeta.configured
+                            ? '•••••••• (env)'
+                            : 'Paste key...'
+                      }
+                      value={settings.apiKey ?? ''}
+                      onChange={(e) => setSettings((prev) => ({ ...prev, apiKey: e.target.value }))}
+                    />
+                  </div>
 
-          {settings.provider !== 'ollama' && (
-            <div
-              className={
-                settings.provider === 'openai' ? 'fm-settings-grid' : 'fm-settings-row'
-              }
-            >
-              <div className="fm-settings-row">
-                <label className="fm-kv-label" htmlFor="fm-ai-key">
-                  API Key{' '}
-                  <span style={{ textTransform: 'none', opacity: 0.75 }}>
-                    ({activeProviderMeta.configured ? 'env' : activeProviderMeta.envVar})
-                  </span>
-                </label>
-                <input
-                  id="fm-ai-key"
-                  type="password"
-                  className="fm-search-input"
-                  placeholder={activeProviderMeta.configured ? '•••••••• (env)' : 'Paste key...'}
-                  value={settings.apiKey ?? ''}
-                  onChange={(e) => setSettings((prev) => ({ ...prev, apiKey: e.target.value }))}
-                />
-              </div>
+                  {settings.provider === 'openai' && (
+                    <div className="fm-settings-row">
+                      <label className="fm-kv-label" htmlFor="fm-ai-baseurl">
+                        Base URL
+                      </label>
+                      <input
+                        id="fm-ai-baseurl"
+                        type="text"
+                        className="fm-search-input"
+                        placeholder={activeProviderMeta.defaultBaseUrl}
+                        value={settings.baseUrl ?? ''}
+                        onChange={(e) => setSettings((prev) => ({ ...prev, baseUrl: e.target.value }))}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
-              {settings.provider === 'openai' && (
+              {settings.provider === 'ollama' && (
                 <div className="fm-settings-row">
                   <label className="fm-kv-label" htmlFor="fm-ai-baseurl">
                     Base URL
@@ -1372,22 +1511,14 @@ export function AiChatPanel({
                   />
                 </div>
               )}
-            </div>
-          )}
-
-          {settings.provider === 'ollama' && (
-            <div className="fm-settings-row">
-              <label className="fm-kv-label" htmlFor="fm-ai-baseurl">
-                Base URL
-              </label>
-              <input
-                id="fm-ai-baseurl"
-                type="text"
-                className="fm-search-input"
-                placeholder={activeProviderMeta.defaultBaseUrl}
-                value={settings.baseUrl ?? ''}
-                onChange={(e) => setSettings((prev) => ({ ...prev, baseUrl: e.target.value }))}
-              />
+            </>
+          ) : (
+            <div className="fm-admin-managed-note" role="note">
+              <strong>LLM provider, model, and API key are managed by your administrator.</strong>
+              <span className="fm-comp-sub">
+                Active: {activeProviderMeta.label} ·{' '}
+                {settings.model?.trim() || activeProviderMeta.defaultModel}
+              </span>
             </div>
           )}
 
@@ -1465,65 +1596,102 @@ export function AiChatPanel({
             </div>
           </div>
 
-          <div className="fm-settings-row">
-            <label className="fm-kv-label" htmlFor="fm-ai-temperature">
-              Temperature{' '}
-              <span style={{ textTransform: 'none', opacity: 0.75 }}>
-                ({typeof settings.temperature === 'number'
-                  ? settings.temperature.toFixed(1)
-                  : 'Default — omitted'})
-              </span>
-            </label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <input
-                type="range"
-                min={0}
-                max={2}
-                step={0.1}
-                value={typeof settings.temperature === 'number' ? settings.temperature : 1}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setSettings((prev) => ({
-                    ...prev,
-                    temperature: Number.isFinite(v) ? v : null,
-                  }));
-                }}
-                style={{ flex: 1, accentColor: '#e05638', cursor: 'pointer', height: 4 }}
-                aria-label="Temperature slider"
-              />
-              <input
-                id="fm-ai-temperature"
-                type="number"
-                min={0}
-                max={2}
-                step={0.1}
-                className="fm-search-input"
-                style={{ width: 68 }}
-                placeholder="Omit"
-                value={typeof settings.temperature === 'number' ? String(settings.temperature) : ''}
-                onChange={(e) => {
-                  const raw = e.target.value.trim();
-                  if (!raw) {
-                    setSettings((prev) => ({ ...prev, temperature: null }));
-                    return;
-                  }
-                  const parsed = Number(raw);
-                  if (Number.isFinite(parsed)) {
-                    const clamped = Math.min(2, Math.max(0, parsed));
-                    setSettings((prev) => ({ ...prev, temperature: clamped }));
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className="fm-btn"
-                onClick={() => setSettings((prev) => ({ ...prev, temperature: null }))}
-                title="Omit temperature so the model uses its provider default"
-              >
-                Default
-              </button>
-            </div>
-          </div>
+          {effectiveCanManage && (
+            <>
+              <div className="fm-settings-row">
+                <label className="fm-kv-label" htmlFor="fm-ai-temperature">
+                  Temperature{' '}
+                  <span style={{ textTransform: 'none', opacity: 0.75 }}>
+                    ({typeof settings.temperature === 'number'
+                      ? settings.temperature.toFixed(1)
+                      : 'Default — omitted'})
+                  </span>
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.1}
+                    value={typeof settings.temperature === 'number' ? settings.temperature : 1}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setSettings((prev) => ({
+                        ...prev,
+                        temperature: Number.isFinite(v) ? v : null,
+                      }));
+                    }}
+                    style={{ flex: 1, accentColor: '#e05638', cursor: 'pointer', height: 4 }}
+                    aria-label="Temperature slider"
+                  />
+                  <input
+                    id="fm-ai-temperature"
+                    type="number"
+                    min={0}
+                    max={2}
+                    step={0.1}
+                    className="fm-search-input"
+                    style={{ width: 68 }}
+                    placeholder="Omit"
+                    value={typeof settings.temperature === 'number' ? String(settings.temperature) : ''}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      if (!raw) {
+                        setSettings((prev) => ({ ...prev, temperature: null }));
+                        return;
+                      }
+                      const parsed = Number(raw);
+                      if (Number.isFinite(parsed)) {
+                        const clamped = Math.min(2, Math.max(0, parsed));
+                        setSettings((prev) => ({ ...prev, temperature: clamped }));
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="fm-btn"
+                    onClick={() => setSettings((prev) => ({ ...prev, temperature: null }))}
+                    title="Omit temperature so the model uses its provider default"
+                  >
+                    Default
+                  </button>
+                </div>
+              </div>
+
+              {(adminManagedAi || serverAdminSettings !== null) && (
+                <div className="fm-admin-save-row">
+                  <button
+                    type="button"
+                    className="fm-btn-primary"
+                    disabled={isSavingAdminSettings}
+                    onClick={() => void handleSaveAdminSettings(false)}
+                    style={{ padding: '4px 10px', fontSize: 11 }}
+                  >
+                    {isSavingAdminSettings ? 'Saving...' : 'Save for All Users'}
+                  </button>
+                  {serverAdminSettings?.configuredProviders?.includes(settings.provider) && (
+                    <button
+                      type="button"
+                      className="fm-btn"
+                      disabled={isSavingAdminSettings}
+                      onClick={() => void handleSaveAdminSettings(true)}
+                      style={{ padding: '4px 8px', fontSize: 11 }}
+                    >
+                      Clear Key
+                    </button>
+                  )}
+                  {adminSaveNotice && (
+                    <span className="fm-comp-sub" style={{ color: 'var(--fm-sage)' }}>
+                      {adminSaveNotice}
+                    </span>
+                  )}
+                  {adminSaveError && (
+                    <span style={{ fontSize: 11, color: '#f5b4b4' }}>{adminSaveError}</span>
+                  )}
+                </div>
+              )}
+            </>
+          )}
 
           <div className="fm-settings-switches">
             <label

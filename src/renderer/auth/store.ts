@@ -21,6 +21,10 @@ import {
   verifyPassword,
 } from './password.js';
 import type {
+  PersistedAdminAiSettings,
+  UpdateAdminAiSettingsRequest,
+} from '../ai/types.js';
+import type {
   AdminCreateUserRequest,
   AdminUpdateUserRequest,
   AdminUserSummary,
@@ -1162,5 +1166,97 @@ export class UserAuthStore {
     });
 
     return { logs, total };
+  }
+
+  getAdminAiSettings(): PersistedAdminAiSettings | null {
+    const row = this.db
+      .prepare(`SELECT value FROM app_settings WHERE key = 'admin_ai_settings'`)
+      .get() as { value: string } | undefined;
+    if (!row?.value) return null;
+    try {
+      const parsed = JSON.parse(row.value) as PersistedAdminAiSettings;
+      if (!parsed || typeof parsed !== 'object' || !parsed.provider) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  setAdminAiSettings(
+    input: UpdateAdminAiSettingsRequest,
+    actor?: AuthUser | null,
+    ipAddress?: string,
+  ): PersistedAdminAiSettings {
+    const existing = this.getAdminAiSettings();
+    const nextApiKeys: NonNullable<PersistedAdminAiSettings['apiKeys']> = {
+      ...(existing?.apiKeys ?? {}),
+    };
+    const nextBaseUrls: NonNullable<PersistedAdminAiSettings['baseUrls']> = {
+      ...(existing?.baseUrls ?? {}),
+    };
+
+    if (input.clearApiKey === true) {
+      delete nextApiKeys[input.provider];
+    } else if (typeof input.apiKey === 'string' && input.apiKey.trim().length > 0) {
+      nextApiKeys[input.provider] = input.apiKey.trim();
+    }
+
+    if (typeof input.baseUrl === 'string') {
+      const trimmedUrl = input.baseUrl.trim();
+      if (trimmedUrl) {
+        nextBaseUrls[input.provider] = trimmedUrl;
+      } else {
+        delete nextBaseUrls[input.provider];
+      }
+    }
+
+    const normalizedTemp =
+      input.temperature === null
+        ? null
+        : typeof input.temperature === 'number' && Number.isFinite(input.temperature)
+          ? Math.min(2, Math.max(0, input.temperature))
+          : existing?.temperature;
+
+    const now = Date.now();
+    const saved: PersistedAdminAiSettings = {
+      provider: input.provider,
+      ...(typeof input.model === 'string' && input.model.trim().length > 0
+        ? { model: input.model.trim() }
+        : {}),
+      ...(nextBaseUrls[input.provider] ? { baseUrl: nextBaseUrls[input.provider] } : {}),
+      ...(normalizedTemp !== undefined ? { temperature: normalizedTemp } : {}),
+      apiKeys: nextApiKeys,
+      baseUrls: nextBaseUrls,
+      updatedAt: now,
+      updatedBy: actor?.username ?? existing?.updatedBy,
+    };
+
+    this.db
+      .prepare(
+        `INSERT INTO app_settings (key, value, updated_at) VALUES ('admin_ai_settings', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      )
+      .run(JSON.stringify(saved), now);
+
+    if (actor) {
+      this.recordAudit({
+        actorUserId: actor.id,
+        actorUsername: actor.username,
+        action: 'ai.settings.update',
+        targetType: 'app_settings',
+        targetId: 'admin_ai_settings',
+        details: {
+          provider: saved.provider,
+          model: saved.model ?? null,
+          hasApiKey: Boolean(nextApiKeys[saved.provider]),
+          temperature: saved.temperature ?? null,
+        },
+        ipAddress,
+      });
+    }
+
+    return saved;
   }
 }
