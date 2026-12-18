@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flowmotion — Complete User &amp; Feature Reference Manual</title>
+  <style>
+    :root {
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --border: #cbd5e1;
+      --surface: #f8fafc;
+      --surface-alt: #f1f5f9;
+      --accent: #d97706;
+      --accent-soft: #fef3c7;
+      --blue: #0284c7;
+      --blue-soft: #e0f2fe;
+      --emerald: #059669;
+      --emerald-soft: #d1fae5;
+      --purple: #7c3aed;
+      --purple-soft: #ede9fe;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      color: var(--ink);
+      background: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 10pt;
+      line-height: 1.54;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    @page {
+      size: A4;
+      margin: 18mm 14mm 18mm 14mm;
+    }
+
+    .manual-container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 24px 32px 64px;
+    }
+
+    @media print {
+      .manual-container {
+        max-width: none;
+        padding: 0;
+      }
+      .page-break {
+        page-break-before: always;
+        break-before: page;
+      }
+      .no-break {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+    }
+
+    /* Cover */
+    .cover {
+      min-height: 242mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 30px 32px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(155deg, #0f172a 0%, #1e293b 58%, #292524 100%);
+      color: #f8fafc;
+    }
+
+    .cover-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 9pt;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      width: fit-content;
+    }
+
+    .cover-title {
+      font-size: 34pt;
+      font-weight: 800;
+      line-height: 1.1;
+      margin: 22px 0 12px;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+      border: none;
+    }
+
+    .cover-subtitle {
+      font-size: 12.5pt;
+      color: #cbd5e1;
+      max-width: 610px;
+      margin: 0 0 26px;
+      line-height: 1.5;
+    }
+
+    .cover-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .cover-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .cover-card h4 {
+      margin: 0 0 4px;
+      color: #fbbf24;
+      font-size: 10pt;
+    }
+
+    .cover-card p {
+      margin: 0;
+      font-size: 8.8pt;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .cover-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-top: 14px;
+      font-size: 8.8pt;
+      color: #94a3b8;
+    }
+
+    /* Headings */
+    h1 {
+      font-size: 19pt;
+      font-weight: 800;
+      color: var(--ink);
+      border-bottom: 2.5px solid var(--accent);
+      padding-bottom: 6px;
+      margin: 26px 0 12px;
+      letter-spacing: -0.015em;
+    }
+
+    .chapter-num {
+      display: inline-block;
+      background: var(--ink);
+      color: #fbbf24;
+      font-size: 8.5pt;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 6px;
+      vertical-align: middle;
+      margin-right: 8px;
+      letter-spacing: 0.04em;
+    }
+
+    h2 {
+      font-size: 13pt;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 18px 0 7px;
+    }
+
+    h3 {
+      font-size: 10.6pt;
+      font-weight: 700;
+      color: #1e293b;
+      margin: 12px 0 5px;
+    }
+
+    p { margin: 0 0 9px; }
+    ul, ol { margin: 0 0 10px; padding-left: 20px; }
+    li { margin-bottom: 4px; }
+
+    /* TOC */
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin: 14px 0 22px;
+    }
+
+    .toc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px 22px;
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+    }
+
+    .toc-grid li {
+      font-size: 9.5pt;
+      padding: 4px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .toc-grid a {
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    /* Callouts */
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      padding: 9px 13px;
+      border-radius: 0 8px 8px 0;
+      margin: 10px 0;
+      font-size: 9.4pt;
+    }
+    .callout.info {
+      border-left-color: var(--blue);
+      background: var(--blue-soft);
+    }
+    .callout.tip {
+      border-left-color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+    .callout.note {
+      border-left-color: var(--purple);
+      background: var(--purple-soft);
+    }
+    .callout strong { display: block; margin-bottom: 2px; }
+
+    /* Figures */
+    figure {
+      margin: 12px 0 16px;
+      padding: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    figure img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+      border: 1px solid #1e293b;
+    }
+
+    figcaption {
+      margin-top: 7px;
+      font-size: 9pt;
+      color: var(--ink-muted);
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 14px;
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 8.8pt;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+
+    .pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fbbf24;
+      font-weight: 800;
+      font-size: 8.2pt;
+      margin-top: 1px;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 9px 0 14px;
+      font-size: 9pt;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--ink);
+      color: #f8fafc;
+      font-weight: 700;
+    }
+
+    tr:nth-child(even) td {
+      background: var(--surface);
+    }
+
+    /* Code & Keys */
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 8.6pt;
+      background: var(--surface-alt);
+      border: 1px solid #e2e8f0;
+      padding: 1px 4px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    pre {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      padding: 11px 13px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 8.5pt;
+      line-height: 1.44;
+      margin: 9px 0 13px;
+    }
+
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 8.3pt;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      color: var(--ink);
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 8px 0 12px;
+    }
+
+    .card-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .card-box h4 {
+      margin: 0 0 5px;
+      font-size: 9.8pt;
+      color: var(--ink);
+    }
+    .card-box p, .card-box ul {
+      margin: 0;
+      font-size: 9pt;
+    }
+
+    /* Interactive Documentation Shell */
+    .doc-progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(15, 23, 42, 0.08);
+      z-index: 1000;
+    }
+
+    .doc-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #d97706, #f59e0b);
+      transition: width 0.08s linear;
+    }
+
+    .doc-mobile-bar {
+      display: none;
+      position: sticky;
+      top: 3px;
+      z-index: 900;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 8px 14px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #334155;
+      font-size: 9.5pt;
+      font-weight: 600;
+    }
+
+    .doc-mobile-btn {
+      background: #1e293b;
+      color: #fbbf24;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 8.8pt;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .doc-shell {
+      display: flex;
+      min-height: 100vh;
+      align-items: flex-start;
+    }
+
+    .doc-sidebar {
+      position: sticky;
+      top: 3px;
+      width: 276px;
+      flex-shrink: 0;
+      height: calc(100vh - 3px);
+      display: flex;
+      flex-direction: column;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-right: 1px solid #1e293b;
+      z-index: 800;
+    }
+
+    .doc-sidebar-head {
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+
+    .doc-sidebar-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .doc-sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 10.5pt;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+
+    .doc-sidebar-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #d97706;
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 9.5pt;
+    }
+
+    .doc-toggle-all-btn {
+      background: transparent;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 7.8pt;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .doc-toggle-all-btn:hover {
+      color: #f8fafc;
+      border-color: #64748b;
+    }
+
+    .doc-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .doc-search-input {
+      width: 100%;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px 26px 6px 9px;
+      font-size: 9pt;
+      outline: none;
+    }
+
+    .doc-search-input:focus {
+      border-color: #f59e0b;
+    }
+
+    .doc-search-input::placeholder {
+      color: #64748b;
+    }
+
+    .doc-search-clear {
+      position: absolute;
+      right: 6px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      display: none;
+      padding: 2px 4px;
+    }
+
+    .doc-search-clear.visible {
+      display: inline-block;
+    }
+
+    .doc-search-count {
+      font-size: 7.8pt;
+      color: #94a3b8;
+      min-height: 12px;
+    }
+
+    .doc-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px 20px;
+    }
+
+    .doc-nav-group {
+      margin-bottom: 4px;
+    }
+
+    .doc-nav-group.hidden {
+      display: none;
+    }
+
+    .doc-nav-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .doc-nav-caret {
+      background: transparent;
+      border: none;
+      color: #64748b;
+      width: 18px;
+      height: 22px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 8pt;
+      border-radius: 4px;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, color 0.14s ease;
+    }
+
+    .doc-nav-caret:hover {
+      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .doc-nav-group.expanded .doc-nav-caret {
+      transform: rotate(90deg);
+    }
+
+    .doc-nav-link {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 8.8pt;
+      font-weight: 600;
+      line-height: 1.3;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .doc-nav-link:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
+    }
+
+    .doc-nav-link.active {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      box-shadow: inset 2.5px 0 0 #f59e0b;
+    }
+
+    .doc-nav-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 7.6pt;
+      color: #94a3b8;
+      min-width: 20px;
+    }
+
+    .doc-nav-link.active .doc-nav-num {
+      color: #fbbf24;
+    }
+
+    .doc-nav-sublist {
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      margin: 2px 0 6px 22px;
+      padding-left: 8px;
+      border-left: 1px solid #334155;
+    }
+
+    .doc-nav-group.expanded .doc-nav-sublist {
+      display: flex;
+    }
+
+    .doc-nav-sublink {
+      display: block;
+      padding: 3.5px 7px;
+      border-radius: 5px;
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 8.2pt;
+      line-height: 1.3;
+    }
+
+    .doc-nav-sublink.hidden {
+      display: none;
+    }
+
+    .doc-nav-sublink:hover {
+      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .doc-nav-sublink.active {
+      color: #fbbf24;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .doc-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Interactive Section Target Highlight + Click-to-Zoom Lightbox */
+    h1[id], h2[id], h3[id] {
+      scroll-margin-top: 18px;
+    }
+
+    .doc-target-flash {
+      animation: doc-flash 1.4s ease;
+    }
+
+    @keyframes doc-flash {
+      0% { background-color: rgba(245, 158, 11, 0.28); border-radius: 6px; }
+      100% { background-color: transparent; }
+    }
+
+    figure img {
+      cursor: zoom-in;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    figure img:hover {
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.2);
+    }
+
+    .doc-back-top {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 850;
+      background: #0f172a;
+      color: #fbbf24;
+      border: 1.5px solid #d97706;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 8.6pt;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .doc-back-top.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .doc-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(15, 23, 42, 0.9);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 12px;
+    }
+
+    .doc-lightbox.open {
+      display: flex;
+    }
+
+    .doc-lightbox img {
+      max-width: 96vw;
+      max-height: 84vh;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .doc-lightbox-caption {
+      color: #e2e8f0;
+      font-size: 9.5pt;
+      text-align: center;
+      max-width: 820px;
+    }
+
+    .doc-lightbox-close {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      width: 34px;
+      height: 34px;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .toc-grid a {
+      display: inline-block;
+      transition: color 0.12s ease;
+    }
+    .toc-grid a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    @media (max-width: 860px) {
+      .doc-mobile-bar {
+        display: flex;
+      }
+      .doc-sidebar {
+        position: fixed;
+        left: 0;
+        top: 39px;
+        height: calc(100vh - 39px);
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .doc-sidebar.mobile-open {
+        transform: translateX(0);
+      }
+      .manual-container {
+        padding: 16px 16px 48px;
+      }
+    }
+
+    @media print {
+      .doc-progress-track,
+      .doc-mobile-bar,
+      .doc-sidebar,
+      .doc-back-top,
+      .doc-lightbox {
+        display: none !important;
+      }
+      .doc-shell {
+        display: block;
+      }
+      figure img {
+        cursor: default;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="doc-progress-track" aria-hidden="true">
+    <div class="doc-progress-bar" id="doc-progress-bar"></div>
+  </div>
+
+  <div class="doc-mobile-bar">
+    <span>Flowmotion Manual</span>
+    <button type="button" class="doc-mobile-btn" id="doc-mobile-toggle" aria-expanded="false">
+      Table of Contents
+    </button>
+  </div>
+
+  <div class="doc-shell">
+    <aside class="doc-sidebar" id="doc-sidebar" aria-label="Table of Contents">
+      <div class="doc-sidebar-head">
+        <div class="doc-sidebar-title-row">
+          <div class="doc-sidebar-brand">
+            <span class="doc-sidebar-badge">F</span>
+            <span>Flowmotion Docs</span>
+          </div>
+          <button type="button" class="doc-toggle-all-btn" id="doc-toggle-all">
+            Expand All
+          </button>
+        </div>
+        <div class="doc-search-wrap">
+          <input
+            type="search"
+            id="doc-search"
+            class="doc-search-input"
+            placeholder="Search manual..."
+            aria-label="Search manual"
+          />
+          <button
+            type="button"
+            id="doc-search-clear"
+            class="doc-search-clear"
+            aria-label="Clear search"
+            title="Clear search"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="doc-search-count" id="doc-search-count">11 chapters &bull; Click any section</div>
+      </div>
+
+      <nav class="doc-nav" id="doc-nav">
+        <div class="doc-nav-group">
+          <div class="doc-nav-row">
+            <span style="width:18px;flex-shrink:0;"></span>
+            <a class="doc-nav-link active" href="#top"><span class="doc-nav-num">00</span><span>Overview &amp; Cover</span></a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group expanded" data-ch="ch1">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle Studio Workspace subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch1"><span class="doc-nav-num">01</span><span>Studio Workspace</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch1-header">Header Controls &amp; Layout</a>
+            <a class="doc-nav-sublink" href="#ch1-library">Latest 10 Clips &amp; Video Library</a>
+            <a class="doc-nav-sublink" href="#ch1-modals">Persistent Modals &amp; Undo Delete</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch2">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle Creating Videos subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch2"><span class="doc-nav-num">02</span><span>New Video, 300s &amp; Voices</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch2-limit">300-Second Single-Clip Ceiling</a>
+            <a class="doc-nav-sublink" href="#ch2-presets">Aspect Presets &amp; 19 Languages</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch3">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle AI Chat subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch3"><span class="doc-nav-num">03</span><span>AI Chat, Settings &amp; Code</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch3-settings">AI Settings Drawer</a>
+            <a class="doc-nav-sublink" href="#ch3-uploads">Image, PDF &amp; Text Uploads</a>
+            <a class="doc-nav-sublink" href="#ch3-code">Live TSX Code Inspector</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch4">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle Storyboard Wizard subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch4"><span class="doc-nav-num">04</span><span>Storyboard Wizard</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch4-stages">The 3-Stage Guided Workflow</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch5">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle Background Tasks subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch5"><span class="doc-nav-num">05</span><span>Background Tasks &amp; Toasts</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch5-concurrency">Concurrent Execution &amp; Loaders</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch6">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle Animation Themes subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch6"><span class="doc-nav-num">06</span><span>Animation Themes</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch6-themes">Theme Library Reference</a>
+            <a class="doc-nav-sublink" href="#ch6-shared">Core Design Primitives</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch7">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle WYSIWYG Elements subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch7"><span class="doc-nav-num">07</span><span>WYSIWYG &amp; Search</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch7-editing">Editing Selected Elements</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch8">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle Narration subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch8"><span class="doc-nav-num">08</span><span>Voiceover &amp; Sync</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch8-autovoice">Automatic Voice Selection</a>
+            <a class="doc-nav-sublink" href="#ch8-sync">Overlap-Free Timing Sync</a>
+            <a class="doc-nav-sublink" href="#ch8-manual">Manual + Narration &amp; Editing</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch9">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle Timeline &amp; Stitching subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch9"><span class="doc-nav-num">09</span><span>Timeline &amp; Stitching</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch9-ops">Frame-Level Operations</a>
+            <a class="doc-nav-sublink" href="#ch9-stitching">Multi-Composition Stitching</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch10">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle Export subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch10"><span class="doc-nav-num">10</span><span>Export MP4, GIF &amp; Stills</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch10-cli">Command-Line Rendering</a>
+          </div>
+        </div>
+
+        <div class="doc-nav-group" data-ch="ch11">
+          <div class="doc-nav-row">
+            <button type="button" class="doc-nav-caret" aria-label="Toggle React API subsections">&#9654;</button>
+            <a class="doc-nav-link" href="#ch11"><span class="doc-nav-num">11</span><span>API, Keys &amp; Fixes</span></a>
+          </div>
+          <div class="doc-nav-sublist">
+            <a class="doc-nav-sublink" href="#ch11-api">Programmatic React API</a>
+            <a class="doc-nav-sublink" href="#ch11-shortcuts">Keyboard Shortcuts</a>
+            <a class="doc-nav-sublink" href="#ch11-troubleshooting">Troubleshooting</a>
+          </div>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="doc-main" id="doc-main">
+      <div class="manual-container">
+
+    <!-- COVER PAGE -->
+    <section class="cover" id="top">
+      <div>
+        <div class="cover-badge">Flowmotion v0.1.0 &bull; Complete Reference Manual</div>
+        <h1 class="cover-title">Flowmotion<br/>User &amp; Feature Manual</h1>
+        <p class="cover-subtitle">
+          A deep, end-to-end guide to every creative and engineering capability in Flowmotion: Studio navigation, the 300-second video generator, background multi-clip AI &amp; storyboard tasks, searchable WYSIWYG editing, intelligent multi-speaker narration, frame-accurate timeline editing, multi-composition stitching, themes, MP4/GIF export, and programmatic React authoring.
+        </p>
+
+        <div class="cover-grid">
+          <div class="cover-card">
+            <h4>Background AI &amp; Storyboard Wizard</h4>
+            <p>Run clarifying questions, 300s-capped storyboards, and code generation in the background while editing other clips, tracked by sidebar loaders and toast alerts.</p>
+          </div>
+          <div class="cover-card">
+            <h4>Searchable WYSIWYG &amp; Direct Edits</h4>
+            <p>Pause on any frame, search visual elements and narration clips live, target individual stage elements with AI, or edit static text directly without AI.</p>
+          </div>
+          <div class="cover-card">
+            <h4>Automatic Voices &amp; Non-Overlapping TTS</h4>
+            <p>Enable Auto-generate narration and let Flowmotion choose distinct OpenAI TTS voices from your storyboard, speaker labels, and language with overlap-free sync.</p>
+          </div>
+          <div class="cover-card">
+            <h4>Frame-Level Editing &amp; Stitching</h4>
+            <p>Step frame-by-frame, mark In/Out ranges, ripple-cut, insert freeze frames, tune speed, stitch multiple compositions, and render H.264 MP4 or GIF.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-footer">
+        <div>
+          <strong>Edition:</strong> Deep Feature &amp; API Reference<br/>
+          <strong>Scope:</strong> Studio UI, AI Workflows, Timeline Engine, Themes, Export &amp; React SDK
+        </div>
+        <div style="text-align:right;">
+          <strong>Version:</strong> 0.1.0<br/>
+          <strong>Print Tip:</strong> A4 &bull; Background Graphics Enabled
+        </div>
+      </div>
+    </section>
+
+    <!-- TABLE OF CONTENTS -->
+    <section class="page-break">
+      <h1><span class="chapter-num">TOC</span> Table of Contents</h1>
+      <div class="toc">
+        <p style="margin:0 0 6px;color:var(--ink-muted);">Complete index covering every Studio workflow, editing engine, theme library, and programmatic API.</p>
+        <ol class="toc-grid">
+          <li><a href="#ch1">1. Studio Workspace &amp; Navigation Deep Dive</a></li>
+          <li><a href="#ch2">2. Creating Videos, 300s Cap &amp; Auto-Voice</a></li>
+          <li><a href="#ch3">3. AI Chat, Settings, Attachments &amp; Code Tab</a></li>
+          <li><a href="#ch4">4. Guided Planning &amp; Storyboard Wizard</a></li>
+          <li><a href="#ch5">5. Background Tasks, Loaders &amp; Toasts</a></li>
+          <li><a href="#ch6">6. Animation Themes &amp; Strict Enforcement</a></li>
+          <li><a href="#ch7">7. WYSIWYG Elements, Search &amp; Direct Text</a></li>
+          <li><a href="#ch8">8. Voiceover Narration &amp; Overlap-Free Sync</a></li>
+          <li><a href="#ch9">9. Frame-Level Editing &amp; Video Stitching</a></li>
+          <li><a href="#ch10">10. Exporting MP4, GIF &amp; Still Images</a></li>
+          <li><a href="#ch11">11. React API, Shortcuts &amp; Troubleshooting</a></li>
+        </ol>
+      </div>
+
+      <!-- CHAPTER 1 -->
+      <h1 id="ch1"><span class="chapter-num">CH 01</span> Studio Workspace &amp; Navigation Deep Dive</h1>
+      <p>
+        Flowmotion Studio organizes composition browsing, real-time stage playback, bottom-docked inspection/editing, and AI authoring into a single fixed-viewport workspace with zero nested scrollbars. Every region is directly synchronized with your project files via Vite Hot Module Replacement (HMR).
+      </p>
+
+      <figure class="no-break">
+        <img src="manual-assets/01-studio-overview.png" alt="Flowmotion Studio Main Workspace Overview" />
+        <figcaption><strong>Figure 1:</strong> Full Flowmotion Studio workspace paused at frame 45 with stage preview and bottom dock active.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Header &amp; Viewport Controls:</strong> Displays active composition resolution, FPS, and duration alongside panel toggles (<code>Clips</code>, <code>Dock</code>), canvas helpers (Zoom, <code>Grid</code>, <code>Guides</code>), <code>Export MP4</code>, and <code>+ New Video</code>.</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Clips Sidebar:</strong> Groups your latest 10 compositions by <code>&lt;Folder /&gt;</code>, shows per-clip activity dots and background generation spinners, offers instant filtering, delete-with-Undo, and <code>More...</code>.</span></div>
+          <div class="legend-item"><span class="pin">3</span><span><strong>Live Video Stage &amp; Player:</strong> Renders the active React composition with interactive play/pause, frame stepping, loop, audio toggle, speed rate selector, and WYSIWYG bounding boxes.</span></div>
+          <div class="legend-item"><span class="pin">4</span><span><strong>Bottom Dock:</strong> Switch seamlessly between <em>Scene Elements</em> (paused-frame WYSIWYG tray + search + narration tools) and <em>Timeline</em> (frame editing + multi-composition stitching).</span></div>
+          <div class="legend-item"><span class="pin">5</span><span><strong>Right Panel (AI Chat &amp; Code):</strong> Contains the per-video persistent AI Chat composer, Settings drawer, Storyboard preview cards, and read-only live TSX <em>Code</em> viewer.</span></div>
+        </div>
+      </figure>
+
+      <h2 id="ch1-header">Header Controls &amp; Workspace Layout</h2>
+      <table>
+        <thead>
+          <tr><th>Control</th><th>Purpose &amp; Behavior</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>Clips</code></td><td>Collapses or expands the left compositions sidebar to reclaim horizontal canvas space on smaller screens.</td></tr>
+          <tr><td>Zoom Selector</td><td>Scales the stage viewport cleanly between <code>Fit</code> (auto-fits stage to available pane), <code>25%</code>, <code>50%</code>, <code>75%</code>, and <code>100%</code> (native pixel size).</td></tr>
+          <tr><td><code>Grid</code></td><td>Overlays a subtle transparency checkerboard behind the composition stage—ideal for verifying alpha channels and layered exports.</td></tr>
+          <tr><td><code>Guides</code></td><td>Renders broadcast Title-Safe (80%) and Action-Safe (90%) margins over the composition so typography never clips near frame edges.</td></tr>
+          <tr><td><code>Dock</code></td><td>Shows or hides the right-hand <strong>AI Chat / Code</strong> panel while keeping stage playback and bottom timeline tools intact.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="ch1-library">Latest 10 Clips Sidebar &amp; Full Video Library (<code>More...</code>)</h2>
+      <p>
+        To keep the left rail scannable in large projects, the sidebar shows up to your <strong>10 most recently active videos</strong> and groups any remaining count under <code>More... +N</code>. Every clip retains its own isolated AI conversation history, uploaded guide files, theme/language settings, and narration metadata in <code>.flowmotion/studio-sessions.json</code>.
+      </p>
+
+      <figure class="no-break">
+        <img src="manual-assets/02-video-library.png" alt="Video Library More Popup" />
+        <figcaption><strong>Figure 2:</strong> Searchable and filterable Video Library modal opened from <code>More...</code> in the Clips sidebar.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Search &amp; Multi-Criteria Filters:</strong> Search by composition ID, folder, theme, last prompt, or attached filenames, and filter by Aspect Ratio (16:9, 9:16, 1:1), Theme, Duration (&lt;5s, 5–15s, &gt;15s), Folder, Conversation status, or Uploads Only, sorted by Recency, Name, Duration, or Messages.</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Project Video Cards:</strong> Displays resolution, duration, theme badge, conversation count, attachment count, and one-click Open or Delete actions.</span></div>
+        </div>
+      </figure>
+
+      <h2 id="ch1-modals">Persistent Modals &amp; Non-Destructive Deleting</h2>
+      <ul>
+        <li><strong>Persistent Dialog Guarantee:</strong> Every modal in Studio (<code>Start New Video</code>, <code>More...</code> Library, <code>Storyboard Wizard</code>, <code>Save Timeline</code>, <code>Export MP4</code>, <code>Delete Composition</code>) ignores clicks outside the dialog frame so accidental clicks on the backdrop never discard in-progress edits.</li>
+        <li><strong>Safe Delete with Undo:</strong> Clicking <code>&times;</code> next to any clip opens a confirmation modal letting you choose whether to also remove unreferenced files under <code>src/compositions/</code>. Flowmotion snapshots the workspace before deletion and surfaces a one-click <strong>Undo Delete</strong> banner in the sidebar.</li>
+      </ul>
+    </section>
+
+    <!-- CHAPTER 2 -->
+    <section class="page-break">
+      <h1 id="ch2"><span class="chapter-num">CH 02</span> Creating Videos, 300-Second Limit &amp; Auto-Voice Selection</h1>
+      <p>
+        Clicking <strong>+ New Video</strong> in the top-right header opens the <strong>Start New Video</strong> modal. Creating a new video generates a clean starter composition in <code>src/compositions/</code>, registers it in <code>src/Root.tsx</code> without deleting your existing videos, and starts a fresh persistent AI session bound to that composition.
+      </p>
+
+      <figure class="no-break">
+        <img src="manual-assets/03-new-video-modal.png" alt="Start New Video Dialog with 300s Cap and Automatic Voice Note" />
+        <figcaption><strong>Figure 3:</strong> The Start New Video modal enforcing the 300s single-clip ceiling and automatic voice selection.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Duration (Seconds, Max 300s):</strong> Accepts values from <code>1</code> to <code>300</code> seconds (clamped cleanly to <code>fps * 300</code>, or <code>9000</code> frames at 30 fps) across UI and backend.</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Target Language Chooser:</strong> Propagates your chosen language into localized starter templates, AI text generation, and OpenAI TTS voice synthesis.</span></div>
+          <div class="legend-item"><span class="pin">3</span><span><strong>Auto-Generate Narration (Automatic Voices):</strong> Checking this box delegates voice casting directly to Flowmotion—no primary manual voice selector is shown. Voices are picked from the storyboard, speakers, and language.</span></div>
+        </div>
+      </figure>
+
+      <h2 id="ch2-limit">300-Second Single-Clip Ceiling Explained</h2>
+      <p>
+        Flowmotion strictly caps any <strong>single generated composition</strong> at <strong>300 seconds (5 minutes)</strong> across all creation paths:
+      </p>
+      <ul>
+        <li><strong>New Video Dialog &amp; <code>/new-video</code> API:</strong> Input values above <code>300</code> seconds are capped to <code>300 * fps</code> frames (<code>9000</code> frames at 30 fps).</li>
+        <li><strong>AI Storyboards &amp; Codegen:</strong> Storyboard parsing scales down drafts whose scene durations exceed 300 seconds proportionally, and AI codegen responses modifying <code>src/Root.tsx</code> or auto-expanding compositions for lengthened narration are clamped by <code>clampSingleClipDurationInRootSource</code> to <code>300s</code>.</li>
+        <li><strong>Multi-Composition Stitched Master Timelines:</strong> Longer multi-part programs are built cleanly by stitching multiple clips in the <strong>Unified Timeline Editor</strong> (Chapter 9), where stitched timelines have no 300-second ceiling.</li>
+      </ul>
+
+      <h2 id="ch2-presets">Aspect Ratio Presets &amp; Language Localization</h2>
+      <table>
+        <thead>
+          <tr><th>Aspect Preset</th><th>Dimensions</th><th>Best For</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>16:9</code> Landscape</td><td><code>1280 &times; 720</code></td><td>YouTube explainers, product walkthroughs, webinars, desktop presentations</td></tr>
+          <tr><td><code>9:16</code> Vertical</td><td><code>1080 &times; 1920</code></td><td>Reels, YouTube Shorts, TikTok, mobile-first vertical stories</td></tr>
+          <tr><td><code>1:1</code> Square</td><td><code>1080 &times; 1080</code></td><td>LinkedIn/Instagram feed carousels and embedded documentation reels</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Studio supports <strong>19 built-in languages</strong> (including English, Hindi, Spanish, French, German, Portuguese, Italian, Japanese, Korean, Chinese, Arabic, Bengali, Tamil, Telugu, Marathi, Indonesian, Russian, Turkish, and Dutch). Selecting a language configures both starter copy and system prompt instructions so titles, speech bubbles, and spoken voiceovers stay consistent in that language.
+      </p>
+
+      <div class="callout tip no-break">
+        <strong>Why Automatic Voice Selection Replaces a Single Primary Voice</strong>
+        Instead of locking an entire multi-character or multi-tone video into one static voice before a script even exists, checking <strong>Auto-generate narration</strong> lets Flowmotion dynamically cast appropriate OpenAI TTS voices once the storyboard, speaker labels, tone, and language are known (details in Chapter 8).
+      </div>
+    </section>
+
+    <!-- CHAPTER 3 -->
+    <section class="page-break">
+      <h1 id="ch3"><span class="chapter-num">CH 03</span> AI Chat, Settings, Reference Uploads &amp; Code Inspector</h1>
+      <p>
+        The right dock hosts <strong>AI Chat</strong> and <strong>Code</strong>. Prompt naturally to create new compositions, adjust timing/colors, animate charts, or refine specific scene elements. Every AI edit creates a workspace snapshot with 1-click <strong>Undo</strong> and a <strong>Preview</strong> button to jump straight to playback.
+      </p>
+
+      <h2 id="ch3-settings">AI Settings Drawer</h2>
+      <figure class="no-break">
+        <img src="manual-assets/04-ai-settings.png" alt="AI Settings Drawer in Flowmotion Studio" />
+        <figcaption><strong>Figure 4:</strong> AI Chat Settings drawer configuring provider, model list, temperature, theme lock, language, and Guided Plan.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Provider, Dynamic Models &amp; Temperature:</strong> Switch between Gemini, OpenAI / Compatible, Anthropic Claude, and local Ollama. Models query dynamically for your active API key. Clear Temperature to omit it for reasoning models that reject custom temperature values.</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Theme, Strict Theme, Language &amp; Guided Plan:</strong> Lock the active composition's theme &amp; strict enforcement, change language mid-project, and toggle the multi-stage Questions &rarr; Storyboard workflow.</span></div>
+        </div>
+      </figure>
+
+      <h2 id="ch3-uploads">Reference Material Uploads (Images, PDFs &amp; Text)</h2>
+      <ul>
+        <li><strong>Supported File Types:</strong> Drag-and-drop, paste from clipboard (<code>Ctrl+V</code>), or click <code>+ Attach Files</code> to attach up to <strong>6 files per prompt</strong> (up to 10 MB each): images (PNG, JPEG, WebP, GIF, SVG), <strong>PDFs</strong>, and plain/structured text (TXT, MD, CSV, JSON, XML, YAML, HTML, CSS, JS/TS/TSX).</li>
+        <li><strong>How Flowmotion Uses Attachments:</strong> Images are persisted in <code>public/uploads/</code> (deduplicated per session) so generated compositions render them with <code>&lt;Img src={staticFile('uploads/...')} /&gt;</code>. PDF and text guides are extracted server-side so facts, talking points, scripts, and brand copy carry over across follow-up prompts inside that composition's persistent session.</li>
+      </ul>
+
+      <h2 id="ch3-code">Live TSX Code Inspector</h2>
+      <p>
+        Click the <strong>Code</strong> tab in the right dock to examine the active composition's live TypeScript + React source code instead of raw JSON props. A specification strip displays resolution, FPS, frame count, and duration at a glance, and <code>Refresh</code> reloads immediately if you also edit files in an external IDE.
+      </p>
+
+      <figure class="no-break">
+        <img src="manual-assets/05-code-inspector.png" alt="Live TSX Code Inspector Tab" />
+        <figcaption><strong>Figure 5:</strong> The Code inspector displaying live TSX source code and composition specs.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Composition Spec Strip:</strong> Shows live <code>width &times; height</code>, <code>FPS</code>, total frames (<code>F</code>), and duration in seconds (<code>s</code>).</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Live TSX Source &amp; Refresh:</strong> Read-only syntax view of <code>src/compositions/&lt;id&gt;.tsx</code> kept current on every AI, text, narration, or timeline edit.</span></div>
+        </div>
+      </figure>
+    </section>
+
+    <!-- CHAPTER 4 -->
+    <section class="page-break">
+      <h1 id="ch4"><span class="chapter-num">CH 04</span> Guided Planning &amp; Scene-by-Scene Storyboard Wizard</h1>
+      <p>
+        When <strong>Guided Plan</strong> is enabled in AI Settings, prompting for a new video walks through three deliberate creative stages before touching TSX source files—avoiding wasted generations and giving you direct editorial control over pacing and copy.
+      </p>
+
+      <h2 id="ch4-stages">The 3-Stage Guided Workflow</h2>
+      <ol>
+        <li><strong>Stage 1 — Clarifying Questions:</strong> Flowmotion asks concise questions about audience, tone, visual emphasis, or pacing, often accompanied by quick-pick suggestion chips. Answer inline, add optional composer notes, and click <strong>Generate Storyboard</strong>—or click <strong>Skip Questions</strong> at any time.</li>
+        <li><strong>Stage 2 — Inline Storyboard Preview:</strong> The AI returns a structured multi-scene storyboard card showing title, total duration, tone, and per-scene visuals/text/narration. Click <strong>Continue</strong> to approve immediately or <strong>Edit</strong> to open the interactive Storyboard Wizard.</li>
+        <li><strong>Stage 3 — Video Code Generation:</strong> Once approved, Flowmotion writes deterministic TSX using your selected theme primitives, synthesizes auto-narration TTS tracks if enabled, adjusts durations, and hot-reloads Studio.</li>
+      </ol>
+
+      <figure class="no-break">
+        <img src="manual-assets/06-storyboard-wizard.png" alt="Single-Scene-Per-Page Storyboard Editor Wizard" />
+        <figcaption><strong>Figure 6:</strong> The interactive Storyboard &amp; Script Wizard modal opened via the Edit button.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Scene-by-Scene Stepper:</strong> Switch between <code>00 Overview</code> and individual scene pages (<code>01</code>, <code>02</code>, <code>03</code>...), reorder or delete scenes, or click <code>+ Add Scene</code>. Only one page renders at a time—eliminating nested scrollbars.</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Structured Editorial Fields:</strong> Edit overview metadata (Title, Tone/Style, Target Audience, Summary) or per-scene Duration (seconds), Visuals choreography, On-Screen Text, Spoken Narration script, and Notes.</span></div>
+          <div class="legend-item"><span class="pin">3</span><span><strong>Wizard Actions:</strong> Step cleanly with <code>&larr; Previous</code> / <code>Next &rarr;</code>, save edits back to the card with <code>Save Changes</code>, or approve and launch code generation directly with <code>Save &amp; Continue</code>.</span></div>
+        </div>
+      </figure>
+
+      <div class="callout info no-break">
+        <strong>Bypassing Guided Plan Automatically</strong>
+        Two actions intentionally skip Clarifying Questions and go straight to immediate video generation: selecting an individual element on stage for a <strong>Targeted Object Edit</strong>, or unchecking <strong>Guided Plan</strong> in AI Settings. Follow-up refinement prompts after a composition already has generated files also go straight to code updates.
+      </div>
+    </section>
+
+    <!-- CHAPTER 5 -->
+    <section class="page-break">
+      <h1 id="ch5"><span class="chapter-num">CH 05</span> Background Tasks, Multi-Clip Workflows &amp; Notifications</h1>
+      <p>
+        Clarifying question generation, storyboard drafting, and video code generation all run asynchronously <strong>per composition in the background</strong>. You never have to sit idle waiting for one clip's LLM call or TTS synthesis to finish before working on another video.
+      </p>
+
+      <figure class="no-break">
+        <img src="manual-assets/07-background-tasks-toasts.png" alt="Background Clip Loader and Completion Toast Notification" />
+        <figcaption><strong>Figure 7:</strong> Running a background storyboard task on HelloFlowmotion while simultaneously completing a generation on SfvNew.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Per-Clip Sidebar Loader:</strong> Any clip with an active background task displays an animated circular spinner next to its title and a live stage label (<code>Drafting questions...</code>, <code>Generating storyboard...</code>, or <code>Generating video...</code>).</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Non-Blocking Multi-Clip Editing:</strong> Switching to any other clip in the sidebar immediately unlocks the AI Chat composer, WYSIWYG tray, Timeline Editor, and Code inspector for that clip so you can start concurrent generations or manual edits.</span></div>
+          <div class="legend-item"><span class="pin">3</span><span><strong>Completion &amp; Error Toasts:</strong> When a background task finishes, a non-intrusive toast notification pops up bottom-right (<code>Storyboard Ready</code>, <code>Questions Ready</code>, <code>Video Ready</code>, or <code>Generation Failed</code>) with a one-click <code>Open</code> or <code>Preview</code> action and auto-dismisses after 7 seconds.</span></div>
+        </div>
+      </figure>
+
+      <h2 id="ch5-concurrency">How Concurrent Background Execution Works</h2>
+      <table>
+        <thead>
+          <tr><th>Aspect</th><th>Behavior While Working Across Clips</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Task Scoping</strong></td>
+            <td>Active state is tracked in <code>activeTasksByComp[compositionId]</code> rather than a global lock. Only the clip currently awaiting an AI response locks its own composer buttons.</td>
+          </tr>
+          <tr>
+            <td><strong>Session Integrity</strong></td>
+            <td>Your submitted prompt is written optimistically to the originating clip's session cache immediately. When you switch away and back mid-flight, stale GET refreshes never overwrite your in-flight user turn.</td>
+          </tr>
+          <tr>
+            <td><strong>Stage Preservation</strong></td>
+            <td>When a background task completes while you are viewing a <em>different</em> clip, Studio preserves your active stage instead of abruptly hijacking your viewport—click <code>Open</code> or <code>Preview</code> on the Toast whenever you are ready to inspect it.</td>
+          </tr>
+          <tr>
+            <td><strong>Per-Clip Notifications</strong></td>
+            <td>Success toasts announce <strong>Questions Ready</strong> (<code>Open</code>), <strong>Storyboard Ready</strong> (<code>Open</code>), or <strong>Video Ready</strong> (<code>Preview</code>, auto-plays); errors surface a <strong>Generation Failed</strong> toast identifying the exact clip.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CHAPTER 6 -->
+    <section class="page-break">
+      <h1 id="ch6"><span class="chapter-num">CH 06</span> Built-in Animation Themes &amp; Strict Enforcement</h1>
+      <p>
+        Flowmotion ships four production theme libraries under <code>flowmotion/themes/*</code>. When any theme other than <strong>Blank Canvas</strong> is selected, Flowmotion injects dedicated system prompt specifications, primitive catalogs, and usage examples—and runs a <strong>post-generation compliance check</strong> that automatically prompts self-correction if the LLM strays from the chosen visual grammar.
+      </p>
+
+      <h2 id="ch6-themes">Theme Library Deep Reference</h2>
+      <table>
+        <thead>
+          <tr><th>Theme &amp; Package</th><th>Core Primitives</th><th>Key Visual Capabilities</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Stick Animation</strong><br/><code>flowmotion/themes/stick</code></td>
+            <td><code>&lt;StickStage /&gt;</code>, <code>&lt;StickFigure /&gt;</code>, <code>&lt;StickProp /&gt;</code>, <code>&lt;StickStoryTemplate /&gt;</code></td>
+            <td>Notebook/whiteboard/darkboard stages; articulated stick figures with 10+ poses (<code>idle</code>, <code>wave</code>, <code>walk</code>, <code>run</code>, <code>jump</code>, <code>think</code>, <code>point</code>, <code>celebrate</code>, <code>shrug</code>, <code>talk</code>) and expressions; interactive SVG props (<code>idea-bulb</code>, <code>laptop</code>, <code>chart</code>, <code>trophy</code>, <code>speech-mark</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>Conversation (Characters)</strong><br/><code>flowmotion/themes/conversation</code></td>
+            <td><code>&lt;ConversationBackdrop /&gt;</code>, <code>&lt;ConversationCharacter /&gt;</code>, <code>&lt;SpeechBubble /&gt;</code>, <code>&lt;ConversationSceneTemplate /&gt;</code></td>
+            <td><strong>2+ illustrated human figures</strong> facing one another in an environment (<code>office</code>, <code>cafe</code>, <code>park</code>, <code>studio</code>, <code>minimal</code>), active-speaker lip/gesture animation, and positioned dialogue speech bubbles synced to narration (distinct from chat UIs).</td>
+          </tr>
+          <tr>
+            <td><strong>Text &amp; Image Slideshow</strong><br/><code>flowmotion/themes/text-image</code></td>
+            <td><code>&lt;KineticText /&gt;</code>, <code>&lt;KenBurnsImage /&gt;</code>, <code>&lt;LowerThird /&gt;</code>, <code>&lt;TextImageSlideshowTemplate /&gt;</code></td>
+            <td>5 kinetic text effects (<code>word-pop</code>, <code>slide-up</code>, <code>typewriter</code>, <code>fade-scale</code>, <code>highlight</code>), smooth Ken Burns zoom/pan framing for photos/uploads, full-bleed/split/card slide layouts, and broadcast lower-thirds.</td>
+          </tr>
+          <tr>
+            <td><strong>Data &amp; Charts</strong><br/><code>flowmotion/themes/charts</code></td>
+            <td><code>&lt;StatCounter /&gt;</code>, <code>&lt;AnimatedBarChart /&gt;</code>, <code>&lt;AnimatedLineChart /&gt;</code>, <code>&lt;AnimatedDonutChart /&gt;</code>, <code>&lt;DataDashboardTemplate /&gt;</code></td>
+            <td>Animated numeric counters with prefix/suffix/decimals, spring-driven bar charts, SVG path-draw line charts with area fills, donut rings, and multi-card KPI dashboards.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 id="ch6-shared">Core Shared Design Primitives (<code>flowmotion/themes</code>)</h3>
+      <p>
+        Every theme sits atop shared helpers: <code>ThemeProvider</code>, <code>useTheme()</code>, built-in palettes (<code>DARK_THEME</code>, <code>LIGHT_THEME</code>, <code>WARM_EDITORIAL_THEME</code>, <code>NEON_THEME</code>), responsive sizing (<code>useResponsiveLayout()</code>), <code>&lt;SafeArea /&gt;</code>, <code>&lt;Transition /&gt;</code>, and <code>&lt;SceneDeck /&gt;</code>. Clicking the compliance indicator badge inside AI Chat lets you verify at a glance that generated code adheres strictly to your locked theme.
+      </p>
+    </section>
+
+    <!-- CHAPTER 7 -->
+    <section class="page-break">
+      <h1 id="ch7"><span class="chapter-num">CH 07</span> WYSIWYG Scene Elements, Live Search &amp; Direct Text Editing</h1>
+      <p>
+        Whenever playback is paused on any frame, Studio scans the live rendered stage DOM and populates the bottom <strong>Scene Elements</strong> tray with every visible element—including backgrounds, text headings, speech bubbles, characters, images, objects, and voiceover narration tracks.
+      </p>
+
+      <figure class="no-break">
+        <img src="manual-assets/08-wysiwyg-search-text.png" alt="Searchable Scene Elements Tray and Direct Edit Text Popup" />
+        <figcaption><strong>Figure 8:</strong> Filtering paused scene elements by keyword, highlighting [text] Flowmotion on stage, and opening Direct Edit Text.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Search Scene Elements Bar:</strong> Real-time case-insensitive search (<code>Search elements...</code>) with an inline <code>&times;</code> clear button. Matches visual element labels, visible text previews, categories (<code>text</code>, <code>speech-bubble</code>, <code>character</code>, <code>image</code>, <code>background</code>, <code>object</code>), IDs, as well as narration script text, speaker labels, voices, and frame numbers (e.g. <code>f45</code>).</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Filtered Element Chips &amp; Stage Bounding Box:</strong> Hovering or clicking any chip highlights the element directly on the video canvas with its category badge and dimensions.</span></div>
+          <div class="legend-item"><span class="pin">3</span><span><strong>Floating Direct Text Editor (Zero AI):</strong> Selecting any <code>TEXT</code> or <code>SPEECH</code> chip automatically opens the Edit Text popup, rewriting static JSX or <code>defaultProps</code> directly on disk with <code>Ctrl+Enter</code> save and 1-click Undo—no AI call needed.</span></div>
+        </div>
+      </figure>
+
+      <h2 id="ch7-editing">Three Ways to Edit Selected Scene Elements</h2>
+      <div class="two-col">
+        <div class="card-box">
+          <h4>1. Instant Direct Text Edit (No AI)</h4>
+          <p>Click any text or speech-bubble chip (or click the element directly on stage when <code>Pick</code> is active), edit the copy inside the floating popup, and press <strong>Save Text</strong> (or <code>Ctrl+Enter</code>). Studio locates literal JSX text, string props, and even <code>.toUpperCase()</code>/template wrappers safely inside <code>src/compositions/</code> or <code>defaultProps</code> in <code>src/Root.tsx</code>, triggers HMR, and offers instant <strong>Undo</strong>.</p>
+        </div>
+        <div class="card-box">
+          <h4>2. Targeted Single-Object AI Prompting</h4>
+          <p>Selecting any element—character, chart, backdrop, image, or text—binds a scoped target badge (<code>Editing only: [category] Label (fN)</code>) into the AI Chat composer and tray quick-prompt input. Your prompt modifies <em>only</em> that element's styling, pose, layout, or motion while preserving the rest of the composition untouched.</p>
+        </div>
+      </div>
+
+      <div class="callout note no-break">
+        <strong>Authoring Custom Elements for WYSIWYG Discovery</strong>
+        While Studio auto-discovers standard HTML typography, SVGs, and theme primitives, you can give any custom React element clean Studio labels by adding <code>data-fm-element="Product Badge"</code> and <code>data-fm-type="object"</code> (<code>background | text | speech-bubble | character | image | object</code>).
+      </div>
+    </section>
+
+    <!-- CHAPTER 8 -->
+    <section class="page-break">
+      <h1 id="ch8"><span class="chapter-num">CH 08</span> Voiceover Narration, Automatic Voices &amp; Overlap-Free Sync</h1>
+      <p>
+        Flowmotion integrates OpenAI Text-to-Speech (<code>gpt-4o-mini-tts</code>, <code>tts-1</code>, <code>tts-1-hd</code>) for both automated storyboard/script voicing and surgical manual narration tracks—complete with MP3 saving under <code>public/narration/</code>, TSX <code>&lt;Audio /&gt;</code> injection, and automatic timeline duration probing.
+      </p>
+
+      <h2 id="ch8-autovoice">Automatic Voice Selection Engine (Storyboard, Speakers &amp; Language)</h2>
+      <p>
+        When <strong>Auto-generate narration</strong> is checked in <strong>+ New Video</strong> (without locking a manual primary voice), Flowmotion casts voices intelligently across two layers:
+      </p>
+      <ul>
+        <li><strong>LLM Per-Segment Voice Hints:</strong> During AI video generation, the model may emit a <code>"voice"</code> field per item in the <code>"narrations"</code> array (chosen from the 11 supported OpenAI TTS voices: <code>coral</code>, <code>ash</code>, <code>nova</code>, <code>onyx</code>, <code>sage</code>, <code>alloy</code>, <code>echo</code>, <code>shimmer</code>, <code>ballad</code>, <code>fable</code>, <code>verse</code>) tailored to the speaker persona, emotional tone, and language.</li>
+        <li><strong>Deterministic Multi-Speaker Casting Fallback (<code>pickAutoNarrationVoice</code>):</strong> Whenever segments come from theme templates or lack an explicit valid voice, Flowmotion tracks unique speaker labels via a per-composition speaker map and casts automatically:
+          <ul>
+            <li><strong>Conversation &amp; Multi-Speaker Dialogue:</strong> Cycles distinct speakers cleanly through <code>coral</code>, <code>ash</code>, <code>nova</code>, <code>onyx</code>, <code>sage</code>, <code>echo</code> (shifted by language family so different speakers sound unmistakably distinct while keeping each character's voice consistent across every turn).</li>
+            <li><strong>Theme &amp; Tone Cues:</strong> Playful/<code>stick</code> themes select warmer voices (<code>nova</code> / <code>coral</code>); formal/<code>charts</code> analytical narratives pick clear neutral delivery (<code>sage</code>); dramatic/cinematic cues select <code>onyx</code>; editorial <code>text-image</code> reels select <code>coral</code>.</li>
+            <li><strong>Multilingual Clarity:</strong> Automatically adjusts default narrator voices by script family (e.g., Romance languages &rarr; <code>coral</code>, German/East Asian &rarr; <code>sage</code>, Hindi/Arabic &rarr; <code>alloy</code>).</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h2 id="ch8-sync">Non-Overlapping Timing &amp; Animation Synchronization Engine</h2>
+      <p>
+        Synthesized voiceovers can run longer than initial frame placeholders. Before writing TSX and updating <code>src/Root.tsx</code>, Flowmotion runs every narration clip through FFmpeg duration measurement and schedules clips chronologically:
+      </p>
+      <ol>
+        <li><strong>Gap Enforcement:</strong> Each subsequent voiceover starts at <code>max(requestedStartFrame, prevEndFrame + gapFrames)</code> (default gap: <code>0.2s</code> / minimum <code>4</code> frames) so speakers never talk over one another.</li>
+        <li><strong>Visual Bubble &amp; Sequence Re-Timing:</strong> <code>syncAnimationTimingsToNarrations</code> updates matching <code>dialogue={[...]}</code>, <code>scenes={[...]}</code>, <code>slides={[...]}</code>, <code>beats={[...]}</code>, <code>&lt;SpeechBubble /&gt;</code> props, and matching <code>&lt;Sequence from={...}&gt;</code> blocks so speech bubbles and transitions stay locked to spoken audio.</li>
+        <li><strong>Automatic Composition Extension (Capped at 300s):</strong> If shifted audio extends beyond the current clip length, <code>src/Root.tsx</code> is lengthened automatically—up to the 300-second single-clip limit.</li>
+      </ol>
+
+      <h2 id="ch8-manual">Manual <code>+ Narration</code> &amp; Editing Existing Narration Tracks</h2>
+      <ul>
+        <li>Click <strong>+ Narration</strong> in the Scene Elements tray (or inside a selected text element's popup) to synthesize a single voiceover clip starting at the current paused frame with optional OpenAI delivery instructions (e.g., <em>"Speak warmly like a product launch presenter"</em>).</li>
+        <li>All narration clips appear as <code>VO</code> cards in the Scene Elements tray (filterable via the <strong>Narration</strong> pill or searchable by text/voice/frame).</li>
+        <li>Clicking any <code>VO</code> card opens the persistent <strong>Edit Narration</strong> popup to change <strong>Text</strong>, <strong>Voice</strong>, or <strong>Start Frame</strong>, or remove the clip. Adjusting <em>only</em> Start Frame shifts the <code>&lt;Sequence from={...}&gt;</code> and re-runs overlap checks <strong>without re-calling OpenAI TTS</strong>.</li>
+      </ul>
+    </section>
+
+    <!-- CHAPTER 9 -->
+    <section class="page-break">
+      <h1 id="ch9"><span class="chapter-num">CH 09</span> Frame-Level Editing &amp; Multi-Composition Stitching</h1>
+      <p>
+        Switch the bottom dock to the <strong>Timeline</strong> tab to perform non-destructive frame-level editing, create freeze holds, alter clip speeds, and stitch multiple existing compositions—even across different aspect ratios and frame rates—into a single master composition.
+      </p>
+
+      <figure class="no-break">
+        <img src="manual-assets/09-timeline-editor.png" alt="Unified Timeline Editor and Frame-Accurate Player Controls" />
+        <figcaption><strong>Figure 9:</strong> Unified Timeline Editor showing frame transport, split segments, a stitched second clip with Fade transition, and Save as New.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Frame-Accurate Player Transport:</strong> Step accurately via <code>-10f</code>, <code>-1f</code>, <code>+1f</code>, <code>+10f</code> buttons, drag the scrubber, or type any frame number into <em>Jump to frame</em> and press <kbd>Enter</kbd>.</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Timeline Track &amp; Edit Controls:</strong> Toolbar provides <code>+ Add Clip</code>, <code>Split</code> (<kbd>S</kbd>), <code>In</code> (<kbd>I</kbd>), <code>Out</code> (<kbd>O</kbd>), <code>Cut Range</code> (<kbd>X</kbd>), <code>Freeze</code>, Undo/Redo, Reset, and per-clip Trim In/Out, Speed, Fit, Transition, Mute/Volume, Reorder, Duplicate, and Remove.</span></div>
+          <div class="legend-item"><span class="pin">3</span><span><strong>Save Stitched TSX Composition:</strong> Click <code>Save as New</code> (or <code>Overwrite</code> on existing stitched timelines) to generate a real <code>.tsx</code> composition using <code>&lt;StitchedTimeline /&gt;</code> and exporting <code>TIMELINE_CONFIG</code> for full MP4 export and future re-editing.</span></div>
+        </div>
+      </figure>
+
+      <h2 id="ch9-ops">Frame-Level Operations Cheat Sheet</h2>
+      <table>
+        <thead>
+          <tr><th>Operation</th><th>How It Works</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Trim In / Out</strong></td><td>Adjust <code>Trim In</code> and <code>Trim Out</code> source frames on any selected clip. Nested <code>useCurrentFrame()</code>, animations, and <code>&lt;Audio startFrom /&gt;</code> offsets remap cleanly.</td></tr>
+          <tr><td><strong>Split at Playhead (<kbd>S</kbd>)</strong></td><td>Splits the clip under the current master frame into two consecutive clips preserving timing, speed, fit mode, and audio properties.</td></tr>
+          <tr><td><strong>Mark In / Out &amp; Cut Range (<kbd>I</kbd>, <kbd>O</kbd>, <kbd>X</kbd>)</strong></td><td>Marking In and Out highlights a brass region on the Player scrubber. Clicking <strong>Cut Range</strong> (or pressing <kbd>X</kbd>) ripple-deletes all frames inside <code>[In..Out]</code> and closes the gap automatically across one or more clips.</td></tr>
+          <tr><td><strong>Insert Freeze Frame</strong></td><td>Clicking <strong>Freeze</strong> splits at the playhead and inserts a static hold clip (default 30 frames, editable) frozen on that exact source frame using <code>&lt;Freeze /&gt;</code>.</td></tr>
+          <tr><td><strong>Clip Speed (<code>0.25x</code>–<code>2x</code>)</strong></td><td>Scales output clip duration proportionally and propagates playback rate to both visual frames and audio tracks.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="ch9-stitching">Multi-Composition Stitching &amp; Master Spec Controls</h2>
+      <ul>
+        <li><strong>Cross-Aspect Ratio Fit Modes:</strong> Click <code>+ Add Clip</code> to append any composition in your workspace (or click the gear/spec controls to set master Width, Height, and FPS). Set each clip's Fit Mode to <strong>Contain</strong> (preserves full frame with letterboxing/pillarboxing) or <strong>Cover</strong> (fills master canvas cleanly with centered crop).</li>
+        <li><strong>Mixed FPS Remapping:</strong> Clips whose native FPS differs from the master timeline FPS are automatically time-remapped so playback speed stays true.</li>
+        <li><strong>Transitions (8 Types):</strong> Select per-clip incoming transitions: <code>Cut</code>, <code>Fade</code>, <code>Dissolve</code>, <code>Slide Left</code>, <code>Slide Right</code>, <code>Slide Up</code>, <code>Wipe</code>, and <code>Scale</code>, with adjustable frame duration and automatic 50% safety overlap clamping so transitions never overrun neighboring clips.</li>
+        <li><strong>Live Preview &amp; Re-Editable Saves:</strong> Edits preview live inside the Player via <code>&lt;StitchedTimeline /&gt;</code> before saving. Saved stitched files export <code>TIMELINE_CONFIG</code> so opening that stitched composition later re-hydrates all clips, transitions, and trims right back into the Timeline Editor—and supports 1-click <strong>Undo Save</strong>.</li>
+      </ul>
+    </section>
+
+    <!-- CHAPTER 10 -->
+    <section class="page-break">
+      <h1 id="ch10"><span class="chapter-num">CH 10</span> Exporting MP4, Animated GIF &amp; Still Images</h1>
+      <p>
+        Studio exports production video directly via Playwright headless Chromium frame capture and FFmpeg encoding + audio muxing—handling voiceovers, stitched timeline audio tracks, speed scaling, and trims identically between preview and final file.
+      </p>
+
+      <figure class="no-break">
+        <img src="manual-assets/10-export-modal.png" alt="Export MP4 and GIF Modal" />
+        <figcaption><strong>Figure 10:</strong> The Studio Export MP4 modal with quality, scaling, frame range, and progress controls.</figcaption>
+        <div class="legend">
+          <div class="legend-item"><span class="pin">1</span><span><strong>Output &amp; Encoding Options:</strong> Set Filename (auto-updates extension), Codec (<code>H.264 MP4</code> or <code>Animated GIF</code>), CRF quality (lower = higher fidelity, default <code>18</code>), Resolution Scale (<code>0.25x</code>–<code>4x</code>), and inclusive Frame Range (e.g. <code>0</code> to <code>maxFrame</code>).</span></div>
+          <div class="legend-item"><span class="pin">2</span><span><strong>Start Export, Progress &amp; Cancel:</strong> Streams live progress across <em>bundling</em>, <em>rendering</em>, and <em>muxing</em> stages, allows safe mid-render cancellation, writes into <code>out/</code>, and provides a direct browser download link.</span></div>
+        </div>
+      </figure>
+
+      <h2 id="ch10-cli">Command-Line Rendering Reference</h2>
+      <p>
+        All Studio compositions—including stitched master reels—can also be rendered headlessly from the CLI for automation or batch pipelines:
+      </p>
+      <table>
+        <thead>
+          <tr><th>Command</th><th>Purpose &amp; Key Flags</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>flowmotion compositions [entry]</code></td>
+            <td>Lists discovered compositions, dimensions, FPS, and frame counts. Pass <code>--json</code> for machine output or <code>--props &lt;json|file&gt;</code> for dynamic metadata.</td>
+          </tr>
+          <tr>
+            <td><code>flowmotion still [entry] &lt;id&gt; &lt;out&gt;</code></td>
+            <td>Renders a single frame: <code>-f, --frame &lt;n&gt;</code>, <code>--image-format png|jpeg</code>, <code>--quality &lt;1-100&gt;</code>, <code>--scale &lt;n&gt;</code>.</td>
+          </tr>
+          <tr>
+            <td><code>flowmotion render [entry] &lt;id&gt; &lt;out&gt;</code></td>
+            <td>Renders video/GIF: <code>--codec h264|gif</code>, <code>--crf &lt;0-51&gt;</code>, <code>--frames &lt;start-end&gt;</code>, <code>--concurrency &lt;tabs&gt;</code>, <code>--scale &lt;n&gt;</code>, <code>--image-format png|jpeg</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CHAPTER 11 -->
+    <section class="page-break">
+      <h1 id="ch11"><span class="chapter-num">CH 11</span> Programmatic React API, Shortcuts &amp; Troubleshooting</h1>
+
+      <h2 id="ch11-api">Core Flowmotion React &amp; Motion Primitives (<code>'flowmotion'</code>)</h2>
+      <table>
+        <thead>
+          <tr><th>Export</th><th>Signature / Behavior</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>registerRoot(Root)</code> / <code>&lt;Composition /&gt;</code> / <code>&lt;Folder /&gt;</code></td><td>Registers compositions with <code>id</code>, <code>component</code>, <code>width</code>, <code>height</code>, <code>fps</code>, <code>durationInFrames</code>, <code>defaultProps</code>, and optional async <code>calculateMetadata</code>.</td></tr>
+          <tr><td><code>useCurrentFrame()</code> / <code>useVideoConfig()</code></td><td>Returns the current 0-based frame (respecting enclosing <code>&lt;Sequence /&gt;</code>, <code>&lt;Freeze /&gt;</code>, <code>&lt;Clip /&gt;</code> speed, and timeline remapping) and active video dimensions/FPS.</td></tr>
+          <tr><td><code>interpolate(val, inRange, outRange, opts)</code></td><td>Linear/eased interpolation with <code>extrapolateLeft</code> / <code>extrapolateRight</code> (<code>'extend' | 'clamp' | 'identity'</code>) and <code>Easing</code> functions (<code>quad</code>, <code>cubic</code>, <code>bezier</code>, <code>elastic</code>, <code>back</code>, <code>bounce</code>, etc.).</td></tr>
+          <tr><td><code>interpolateColors(val, inRange, colors)</code></td><td>Smoothly interpolates hex/RGB color stops across frames.</td></tr>
+          <tr><td><code>spring({ frame, fps, config, delay, durationInFrames })</code></td><td>Deterministic physics spring curve (<code>damping</code>, <code>mass</code>, <code>stiffness</code>, <code>overshootClamping</code>).</td></tr>
+          <tr><td><code>random(seed)</code></td><td>Deterministic pseudo-random float in <code>[0, 1)</code> safe across parallel render tabs.</td></tr>
+          <tr><td><code>&lt;AbsoluteFill /&gt;</code>, <code>&lt;Sequence /&gt;</code>, <code>&lt;Series /&gt;</code></td><td>Full-bleed layer stack, relative frame-offset mounting, and back-to-back sequential layouts.</td></tr>
+          <tr><td><code>&lt;Img /&gt;</code>, <code>&lt;Audio /&gt;</code>, <code>staticFile(path)</code></td><td>Suspends capture until assets load, serves files from <code>public/</code>, and mixes audio frames through FFmpeg with <code>startFrom</code>, <code>endAt</code>, <code>volume</code>, <code>playbackRate</code>, and <code>loop</code>.</td></tr>
+          <tr><td><code>&lt;Freeze frame /&gt;</code>, <code>&lt;Clip /&gt;</code>, <code>&lt;StitchedTimeline /&gt;</code></td><td>Timeline remapping components for freeze holds, trimmed/speed-adjusted clips, and aspect/FPS-adapted stitched videos with transitions.</td></tr>
+          <tr><td><code>delayRender()</code> / <code>continueRender(handle)</code></td><td>Blocks headless frame capture cleanly until async fonts, SVGs, or network assets finish loading.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="ch11-shortcuts">Complete Keyboard Shortcuts</h2>
+      <table>
+        <thead>
+          <tr><th>Shortcut</th><th>Context</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>Space</kbd></td><td>Player Stage</td><td>Toggle Play / Pause</td></tr>
+          <tr><td><kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td><td>Player Stage</td><td>Step backward / forward 1 frame</td></tr>
+          <tr><td><kbd>Shift</kbd> + <kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td><td>Player Stage</td><td>Step backward / forward 10 frames</td></tr>
+          <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>Player Stage</td><td>Jump to first / last frame</td></tr>
+          <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>Player / Timeline</td><td>Set Mark In / Mark Out at the current frame and switch to Timeline tab</td></tr>
+          <tr><td><kbd>S</kbd></td><td>Timeline</td><td>Split the clip under the current playhead frame</td></tr>
+          <tr><td><kbd>X</kbd></td><td>Timeline</td><td>Cut (ripple-delete) all frames inside the marked <code>[In..Out]</code> range</td></tr>
+          <tr><td><kbd>Enter</kbd></td><td>Jump to Frame</td><td>Seek immediately to the typed frame index</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Direct Edit Text / Chat</td><td>Save direct TSX text changes or submit prompt</td></tr>
+          <tr><td><kbd>Escape</kbd></td><td>Open Modals</td><td>Close persistent modal dialogs cleanly (when no operation is blocking)</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="ch11-troubleshooting">Creative &amp; Rendering Troubleshooting</h2>
+      <div class="callout no-break">
+        <strong>OpenAI Reasoning Model Rejects Custom Temperature</strong>
+        Open <strong>AI Chat &rarr; Settings</strong> and leave the <strong>Temperature</strong> input blank/omitted. Reasoning models (such as <code>o1</code>, <code>o3</code>, and <code>gpt-5</code> series) reject requests that include a custom temperature parameter.
+      </div>
+      <div class="callout info no-break">
+        <strong>Scene Text Shows "May Be Dynamically Computed" During Direct Edit</strong>
+        Direct Text Edit replaces literal JSX strings, template text without complex expressions, and static <code>defaultProps</code> entries in <code>src/Root.tsx</code>. Text assembled purely at runtime from arrays or expressions can still be updated cleanly via targeted AI prompting (select the chip &rarr; type prompt) or edited in your TSX file.
+      </div>
+      <div class="callout tip no-break">
+        <strong>Single Video Longer Than 300 Seconds Needed</strong>
+        Individual generated compositions are capped at <strong>300 seconds</strong> (9,000 frames @ 30 fps) to keep scenes responsive. To build a longer multi-minute production, create separate focused clips and combine them seamlessly using <strong>+ Add Clip</strong> in the <strong>Unified Timeline Editor</strong>.
+      </div>
+    </section>
+
+      </div>
+    </main>
+  </div>
+
+  <button type="button" class="doc-back-top" id="doc-back-top" aria-label="Back to top">
+    &uarr; Top
+  </button>
+
+  <div class="doc-lightbox" id="doc-lightbox" role="dialog" aria-modal="true" aria-label="Screenshot Zoom">
+    <button type="button" class="doc-lightbox-close" id="doc-lightbox-close" aria-label="Close zoom">&times;</button>
+    <img alt="" id="doc-lightbox-img" />
+    <div class="doc-lightbox-caption" id="doc-lightbox-caption"></div>
+  </div>
+
+  <script>
+    (function () {
+      var sidebar = document.getElementById('doc-sidebar');
+      var nav = document.getElementById('doc-nav');
+      var searchInput = document.getElementById('doc-search');
+      var searchClear = document.getElementById('doc-search-clear');
+      var searchCount = document.getElementById('doc-search-count');
+      var toggleAllBtn = document.getElementById('doc-toggle-all');
+      var mobileToggleBtn = document.getElementById('doc-mobile-toggle');
+      var progressBar = document.getElementById('doc-progress-bar');
+      var backTopBtn = document.getElementById('doc-back-top');
+      var lightbox = document.getElementById('doc-lightbox');
+      var lightboxImg = document.getElementById('doc-lightbox-img');
+      var lightboxCaption = document.getElementById('doc-lightbox-caption');
+      var lightboxClose = document.getElementById('doc-lightbox-close');
+
+      var groups = Array.from(document.querySelectorAll('.doc-nav-group[data-ch]'));
+      var allLinks = Array.from(document.querySelectorAll('.doc-nav-link, .doc-nav-sublink'));
+      var trackedTargets = Array.from(document.querySelectorAll('section[id], h1[id], h2[id], h3[id]'));
+      var allExpanded = false;
+
+      function setActiveAnchor(id) {
+        var matchedGroup = null;
+        allLinks.forEach(function (link) {
+          var isMatch = link.getAttribute('href') === '#' + id;
+          link.classList.toggle('active', isMatch);
+          if (isMatch) {
+            matchedGroup = link.closest('.doc-nav-group[data-ch]');
+          }
+        });
+        if (matchedGroup && !matchedGroup.classList.contains('expanded')) {
+          matchedGroup.classList.add('expanded');
+        }
+      }
+
+      function scrollToTarget(id) {
+        var target = document.getElementById(id);
+        if (!target) return;
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target.classList.remove('doc-target-flash');
+        void target.offsetWidth;
+        target.classList.add('doc-target-flash');
+        setActiveAnchor(id);
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', '#' + id);
+        }
+        if (sidebar.classList.contains('mobile-open')) {
+          sidebar.classList.remove('mobile-open');
+          mobileToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      }
+
+      // Smooth scroll + highlight on all TOC & in-page hash links
+      document.addEventListener('click', function (e) {
+        var anchor = e.target.closest('a[href^="#"]');
+        if (!anchor) return;
+        var hash = anchor.getAttribute('href');
+        if (!hash || hash.length < 2) return;
+        var id = hash.slice(1);
+        if (!document.getElementById(id)) return;
+        e.preventDefault();
+        scrollToTarget(id);
+      });
+
+      // Accordion carets in TOC
+      nav.addEventListener('click', function (e) {
+        var caret = e.target.closest('.doc-nav-caret');
+        if (!caret) return;
+        var group = caret.closest('.doc-nav-group');
+        if (group) {
+          group.classList.toggle('expanded');
+        }
+      });
+
+      // Expand/Collapse All subsections
+      toggleAllBtn.addEventListener('click', function () {
+        allExpanded = !allExpanded;
+        groups.forEach(function (g) {
+          g.classList.toggle('expanded', allExpanded);
+        });
+        toggleAllBtn.textContent = allExpanded ? 'Collapse All' : 'Expand All';
+      });
+
+      // Mobile drawer toggle
+      mobileToggleBtn.addEventListener('click', function () {
+        var next = !sidebar.classList.contains('mobile-open');
+        sidebar.classList.toggle('mobile-open', next);
+        mobileToggleBtn.setAttribute('aria-expanded', String(next));
+      });
+
+      // Live search filter across TOC chapters & section text
+      function runSearch() {
+        var q = searchInput.value.trim().toLowerCase();
+        searchClear.classList.toggle('visible', q.length > 0);
+        if (!q) {
+          groups.forEach(function (g) {
+            g.classList.remove('hidden');
+            g.querySelectorAll('.doc-nav-sublink').forEach(function (s) {
+              s.classList.remove('hidden');
+            });
+          });
+          searchCount.textContent = '11 chapters \u2022 Click any section';
+          return;
+        }
+
+        var matchCount = 0;
+        groups.forEach(function (g) {
+          var chId = g.getAttribute('data-ch');
+          var chHeading = document.getElementById(chId);
+          var chSection = chHeading ? chHeading.closest('section') : null;
+          var chText = ((g.textContent || '') + ' ' + (chSection ? chSection.textContent : '')).toLowerCase();
+          var anySubMatched = false;
+
+          g.querySelectorAll('.doc-nav-sublink').forEach(function (sub) {
+            var subId = (sub.getAttribute('href') || '').slice(1);
+            var subEl = document.getElementById(subId);
+            var subLabel = (sub.textContent || '').toLowerCase();
+            var matched = subLabel.includes(q) || (subEl && subEl.textContent.toLowerCase().includes(q));
+            sub.classList.toggle('hidden', !matched && !chText.includes(q));
+            if (matched) {
+              anySubMatched = true;
+              matchCount++;
+            }
+          });
+
+          var chMatched = anySubMatched || chText.includes(q);
+          g.classList.toggle('hidden', !chMatched);
+          if (chMatched) {
+            g.classList.add('expanded');
+            if (!anySubMatched) matchCount++;
+          }
+        });
+
+        searchCount.textContent =
+          matchCount > 0 ? matchCount + ' matching section(s)' : 'No matching sections';
+      }
+
+      searchInput.addEventListener('input', runSearch);
+      searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          var firstVisible = nav.querySelector('.doc-nav-group:not(.hidden) .doc-nav-sublink:not(.hidden), .doc-nav-group:not(.hidden) .doc-nav-link');
+          if (firstVisible) {
+            e.preventDefault();
+            var id = (firstVisible.getAttribute('href') || '').slice(1);
+            if (id) scrollToTarget(id);
+          }
+        }
+      });
+      searchClear.addEventListener('click', function () {
+        searchInput.value = '';
+        runSearch();
+        searchInput.focus();
+      });
+
+      // Scroll-spy + reading progress + back-to-top
+      function updateScrollUI() {
+        var scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+        var docHeight = Math.max(
+          1,
+          document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        );
+        var pct = Math.min(100, Math.max(0, (scrollTop / docHeight) * 100));
+        progressBar.style.width = pct.toFixed(1) + '%';
+        backTopBtn.classList.toggle('visible', scrollTop > 420);
+
+        var currentId = 'top';
+        var threshold = scrollTop + 90;
+        for (var i = 0; i < trackedTargets.length; i++) {
+          var el = trackedTargets[i];
+          if (el.offsetTop <= threshold) {
+            currentId = el.id;
+          }
+        }
+        setActiveAnchor(currentId);
+      }
+
+      window.addEventListener('scroll', updateScrollUI, { passive: true });
+      backTopBtn.addEventListener('click', function () {
+        scrollToTarget('top');
+      });
+
+      // Click-to-zoom screenshot lightbox
+      document.addEventListener('click', function (e) {
+        var img = e.target.closest('figure img');
+        if (!img) return;
+        var fig = img.closest('figure');
+        var cap = fig ? fig.querySelector('figcaption') : null;
+        lightboxImg.src = img.getAttribute('src') || '';
+        lightboxImg.alt = img.getAttribute('alt') || '';
+        lightboxCaption.innerHTML = cap ? cap.innerHTML : '';
+        lightbox.classList.add('open');
+      });
+
+      function closeLightbox() {
+        lightbox.classList.remove('open');
+        lightboxImg.removeAttribute('src');
+      }
+
+      lightboxClose.addEventListener('click', closeLightbox);
+      lightbox.addEventListener('click', function (e) {
+        if (e.target === lightbox) closeLightbox();
+      });
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && lightbox.classList.contains('open')) {
+          closeLightbox();
+        }
+      });
+
+      // Honor initial URL hash if opened at a specific section
+      if (window.location.hash && window.location.hash.length > 1) {
+        var initialId = window.location.hash.slice(1);
+        setTimeout(function () {
+          scrollToTarget(initialId);
+        }, 80);
+      } else {
+        updateScrollUI();
+      }
+    })();
+  </script>
+</body>
+</html>

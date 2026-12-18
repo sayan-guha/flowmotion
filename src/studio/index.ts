@@ -2,12 +2,18 @@ export { StudioApp } from './StudioApp.js';
 export type { StudioAppProps } from './StudioApp.js';
 export { AiChatPanel } from './AiChatPanel.js';
 export type {
+  ActiveBackgroundTask,
   AiChatPanelProps,
+  BackgroundTaskCompletion,
+  BackgroundTaskError,
+  BackgroundTaskStage,
   ConversationResetSignal,
   ExternalTargetPromptRequest,
 } from './AiChatPanel.js';
 export { ExportModal } from './ExportModal.js';
 export type { ExportModalProps } from './ExportModal.js';
+export { HelpManualModal } from './HelpManualModal.js';
+export type { HelpManualModalProps } from './HelpManualModal.js';
 export { VideoLibraryModal } from './VideoLibraryModal.js';
 export type { VideoLibraryItemView, VideoLibraryModalProps } from './VideoLibraryModal.js';
 export { SceneElementsTray } from './SceneElementsTray.js';
@@ -24,6 +30,10 @@ export { AccountModal } from './AccountModal.js';
 export type { AccountModalProps } from './AccountModal.js';
 export { UserManagementModal } from './UserManagementModal.js';
 export type { UserManagementModalProps } from './UserManagementModal.js';
+export { TimelineEditor } from './TimelineEditor.js';
+export type { TimelineEditorProps } from './TimelineEditor.js';
+export { SaveTimelineModal } from './SaveTimelineModal.js';
+export type { SaveTimelineModalProps } from './SaveTimelineModal.js';
 export { scanSceneElements } from './scene-scanner.js';
 export type {
   ScannedSceneElement,

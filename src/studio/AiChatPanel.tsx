@@ -177,6 +177,32 @@ export interface ConversationResetSignal {
   language?: string;
 }
 
+export type BackgroundTaskStage = 'questions' | 'storyboard' | 'generate';
+
+export interface ActiveBackgroundTask {
+  taskId: string;
+  compositionId: string;
+  stage: BackgroundTaskStage;
+  label: string;
+  startedAt: number;
+}
+
+export interface BackgroundTaskCompletion {
+  taskId: string;
+  originCompositionId: string;
+  compositionId?: string;
+  stage: BackgroundTaskStage;
+  responseType: AiChatResponseType;
+  message: string;
+}
+
+export interface BackgroundTaskError {
+  taskId: string;
+  originCompositionId: string;
+  stage: BackgroundTaskStage;
+  error: string;
+}
+
 export interface AiChatPanelProps {
   activeCompositionId?: string;
   selectedElement?: ScannedSceneElement | null;
@@ -184,6 +210,10 @@ export interface AiChatPanelProps {
   onClearSelectedElement?: () => void;
   externalPromptRequest?: ExternalTargetPromptRequest | null;
   resetSignal?: ConversationResetSignal | null;
+  activeTasksByComp?: Record<string, ActiveBackgroundTask>;
+  onBackgroundTaskStart?: (task: ActiveBackgroundTask) => void;
+  onBackgroundTaskComplete?: (result: BackgroundTaskCompletion) => void;
+  onBackgroundTaskError?: (err: BackgroundTaskError) => void;
   onCompositionCreated?: (compositionId: string) => void;
   onPreviewComposition?: (compositionId: string) => void;
   onVideoActivity?: (compositionId?: string) => void;
@@ -238,6 +268,10 @@ export function AiChatPanel({
   onClearSelectedElement,
   externalPromptRequest = null,
   resetSignal = null,
+  activeTasksByComp,
+  onBackgroundTaskStart,
+  onBackgroundTaskComplete,
+  onBackgroundTaskError,
   onCompositionCreated,
   onPreviewComposition,
   onVideoActivity,
@@ -266,8 +300,13 @@ export function AiChatPanel({
     readLocalVideoSession(activeKey, storageNamespace).uploadedFiles,
   );
   const [prompt, setPrompt] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generatingStage, setGeneratingStage] = useState<AiChatStage | null>(null);
+  const [localTasksByComp, setLocalTasksByComp] = useState<Record<string, ActiveBackgroundTask>>(
+    {},
+  );
+  const effectiveTasks = activeTasksByComp ?? localTasksByComp;
+  const currentTask = effectiveTasks[activeKey];
+  const isGenerating = Boolean(currentTask);
+  const generatingStage = currentTask?.stage ?? null;
   const [guidedPlan, setGuidedPlan] = useState(true);
   const [questionAnswers, setQuestionAnswers] = useState<Record<string, Record<string, string>>>({});
   const [editingStoryboard, setEditingStoryboard] = useState<{
@@ -304,6 +343,25 @@ export function AiChatPanel({
   const lastResetIdRef = useRef<number | null>(null);
   const lastResetCompIdRef = useRef<string | null>(null);
   const prevCompIdRef = useRef<string | undefined>(activeCompositionId);
+  const activeKeyRef = useRef<string>(activeKey);
+  const effectiveTasksRef = useRef<Record<string, ActiveBackgroundTask>>(effectiveTasks);
+  const mountedRef = useRef<boolean>(true);
+  const prevSessionWriteKeyRef = useRef<string>(activeKey);
+
+  useEffect(() => {
+    activeKeyRef.current = activeKey;
+  }, [activeKey]);
+
+  useEffect(() => {
+    effectiveTasksRef.current = effectiveTasks;
+  }, [effectiveTasks]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -349,6 +407,10 @@ export function AiChatPanel({
   }, [settings, settingsKey]);
 
   useEffect(() => {
+    if (prevSessionWriteKeyRef.current !== activeKey) {
+      prevSessionWriteKeyRef.current = activeKey;
+      return;
+    }
     safeWriteStorage('session', chatHistoryKey, entries);
     writeLocalVideoSession(activeKey, { entries, uploadedFiles: persistedFiles }, storageNamespace);
   }, [activeKey, chatHistoryKey, entries, persistedFiles, storageNamespace]);
@@ -397,7 +459,22 @@ export function AiChatPanel({
         );
         setActiveLanguage(data.language ?? 'English');
         const files = Array.isArray(data.uploadedFiles) ? data.uploadedFiles : [];
-        if (switchedBetweenComps || data.entries.length > 0 || files.length > 0) {
+        const hasActiveTaskForComp = Boolean(effectiveTasksRef.current[activeCompositionId]);
+        if (hasActiveTaskForComp) {
+          const cachedNow = readLocalVideoSession(activeCompositionId, storageNamespace);
+          if (data.entries.length > cachedNow.entries.length) {
+            setEntries(data.entries);
+            setPersistedFiles(files);
+            writeLocalVideoSession(
+              activeCompositionId,
+              {
+                entries: data.entries,
+                uploadedFiles: files,
+              },
+              storageNamespace,
+            );
+          }
+        } else if (switchedBetweenComps || data.entries.length > 0 || files.length > 0) {
           setEntries(data.entries);
           setPersistedFiles(files);
           writeLocalVideoSession(
@@ -732,13 +809,40 @@ export function AiChatPanel({
         return item;
       });
 
-      setEntries([...entriesWithPreMarks, userEntry]);
+      const optimisticEntries = [...entriesWithPreMarks, userEntry];
+      const originCompId = activeCompositionId;
+      const originKey = activeKey;
+      const originFiles = persistedFiles;
+      const originNamespace = storageNamespace;
+      const taskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const taskLabel =
+        stageToSend === 'questions'
+          ? 'Drafting questions...'
+          : stageToSend === 'storyboard'
+            ? 'Generating storyboard...'
+            : 'Generating video...';
+      const taskRecord: ActiveBackgroundTask = {
+        taskId,
+        compositionId: originKey,
+        stage: stageToSend,
+        label: taskLabel,
+        startedAt: Date.now(),
+      };
+
+      setEntries(optimisticEntries);
+      writeLocalVideoSession(
+        originKey,
+        { entries: optimisticEntries, uploadedFiles: originFiles },
+        originNamespace,
+      );
       if (useComposerAttachments || textOverride === undefined) {
         setPrompt('');
         setPendingAttachments([]);
       }
-      setIsGenerating(true);
-      setGeneratingStage(stageToSend);
+      if (!activeTasksByComp) {
+        setLocalTasksByComp((prev) => ({ ...prev, [originKey]: taskRecord }));
+      }
+      onBackgroundTaskStart?.(taskRecord);
 
       try {
         let storedOpenAiKey = '';
@@ -819,15 +923,8 @@ export function AiChatPanel({
           themeCompliance: data.themeCompliance,
         };
 
-        if (data.theme) {
-          setActiveTheme(data.theme);
-        }
-        if (data.language) {
-          setActiveLanguage(data.language);
-        }
-
         const prevFlagsById = new Map(entriesWithPreMarks.map((e) => [e.id, e]));
-        const targetCompKey = data.compositionId || activeKey;
+        const targetCompKey = data.compositionId || originKey;
         const rawNextEntries: UiChatEntry[] = data.persistedSession?.entries
           ? data.persistedSession.entries.map((entry) => {
               const prev = prevFlagsById.get(entry.id);
@@ -857,32 +954,86 @@ export function AiChatPanel({
         }));
         const nextFiles =
           data.persistedSession?.uploadedFiles ??
-          (fallbackNewFiles.length > 0 ? [...persistedFiles, ...fallbackNewFiles] : persistedFiles);
+          (fallbackNewFiles.length > 0 ? [...originFiles, ...fallbackNewFiles] : originFiles);
 
-        setEntries(rawNextEntries);
-        setPersistedFiles(nextFiles);
-        if (targetCompKey !== activeKey) {
-          writeLocalVideoSession(targetCompKey, {
+        writeLocalVideoSession(
+          originKey,
+          {
             entries: rawNextEntries,
             uploadedFiles: nextFiles,
-          });
+          },
+          originNamespace,
+        );
+        if (targetCompKey !== originKey) {
+          writeLocalVideoSession(
+            targetCompKey,
+            {
+              entries: rawNextEntries,
+              uploadedFiles: nextFiles,
+            },
+            originNamespace,
+          );
         }
         if (data.persistedSession && (markQuestionsId || markApprovedId)) {
           void syncEntriesToServer(
             rawNextEntries,
-            data.compositionId ?? activeCompositionId ?? 'default',
+            data.compositionId ?? originCompId ?? 'default',
           );
         }
 
-        onVideoActivity?.(data.compositionId ?? activeCompositionId);
-        if (data.compositionId) {
+        if (
+          mountedRef.current &&
+          (activeKeyRef.current === originKey || activeKeyRef.current === targetCompKey)
+        ) {
+          if (data.theme) {
+            setActiveTheme(data.theme);
+          }
+          if (data.language) {
+            setActiveLanguage(data.language);
+          }
+          setEntries(rawNextEntries);
+          setPersistedFiles(nextFiles);
+        }
+
+        if (!activeTasksByComp && mountedRef.current) {
+          setLocalTasksByComp((prev) => {
+            const next = { ...prev };
+            delete next[originKey];
+            return next;
+          });
+        }
+
+        onBackgroundTaskComplete?.({
+          taskId,
+          originCompositionId: originKey,
+          compositionId: data.compositionId ?? originCompId,
+          stage: stageToSend,
+          responseType: inferredType,
+          message: baseMessage,
+        });
+
+        onVideoActivity?.(data.compositionId ?? originCompId);
+        if (data.compositionId && activeKeyRef.current === originKey) {
           onCompositionCreated?.(data.compositionId);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      } finally {
-        setIsGenerating(false);
-        setGeneratingStage(null);
+        const errMsg = err instanceof Error ? err.message : String(err);
+        if (mountedRef.current && activeKeyRef.current === originKey) {
+          setError(errMsg);
+        }
+        if (!activeTasksByComp && mountedRef.current) {
+          setLocalTasksByComp((prev) => {
+            const next = { ...prev };
+            delete next[originKey];
+            return next;
+          });
+        }
+        onBackgroundTaskError?.({
+          taskId,
+          originCompositionId: originKey,
+          stage: stageToSend,
+          error: errMsg,
+        });
       }
     },
     [
@@ -900,7 +1051,12 @@ export function AiChatPanel({
       strictTheme,
       activeLanguage,
       settings,
+      storageNamespace,
+      activeTasksByComp,
       syncEntriesToServer,
+      onBackgroundTaskStart,
+      onBackgroundTaskComplete,
+      onBackgroundTaskError,
       onCompositionCreated,
       onVideoActivity,
     ],

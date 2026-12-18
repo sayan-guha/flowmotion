@@ -399,7 +399,7 @@ export function LivePreviewDemo() {
     await page.goto(server.url, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '+ New Video' }).waitFor({ timeout: 15000 });
 
-    // Create new Conversation video with Auto-generate narration enabled in voice 'nova'
+    // Create new Conversation video with Auto-generate narration enabled (voices auto-selected)
     await page.getByRole('button', { name: '+ New Video' }).click();
     const dialog = page.getByRole('dialog', { name: 'Start New Video' });
     await dialog.waitFor({ timeout: 5000 });
@@ -407,13 +407,8 @@ export function LivePreviewDemo() {
     await dialog.getByLabel('Theme').selectOption('conversation');
     await dialog.getByLabel('Language').selectOption('Spanish');
     await dialog.getByLabel('Auto-generate narration').check();
-    await dialog.getByLabel('Voice-over').selectOption('nova');
-    await dialog.getByRole('button', { name: 'Preview voice sample' }).click();
-    const samplePlayer = dialog.getByLabel('Voice sample player');
-    await samplePlayer.waitFor({ timeout: 5000 });
-    expect(await samplePlayer.getAttribute('src')).toBe(
-      '/__flowmotion/api/ai/tts-sample/nova?lang=es',
-    );
+    expect(await dialog.getByLabel('Voice-over').count()).toBe(0);
+    await dialog.getByText(/Appropriate voices will be selected automatically/i).waitFor({ timeout: 5000 });
     await dialog.getByRole('button', { name: 'Start New Video' }).click();
 
     await page.waitForSelector('.fm-meta-pill:has-text("NarratedTalk")', { timeout: 20000 });
@@ -423,7 +418,7 @@ export function LivePreviewDemo() {
       hasText: 'Viste las nuevas escenas de Flowmotion',
     });
     await narCard.waitFor({ timeout: 10000 });
-    expect(await narCard.innerText()).toContain('nova · f8');
+    expect(await narCard.innerText()).toContain('f8');
 
     // Select narration element -> opens Edit Narration popup -> modify text, voice, start frame -> Save
     await narCard.click();

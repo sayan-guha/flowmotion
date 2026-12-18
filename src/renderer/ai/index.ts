@@ -47,6 +47,8 @@ export type {
   ProjectContextFile,
   ProviderStatus,
   SavedAttachmentInfo,
+  SaveTimelineRequest,
+  SaveTimelineResponse,
   StoryboardScene,
   ThemeComplianceSummary,
   UpdateNarrationRequest,
@@ -101,6 +103,7 @@ export {
   generateOpenAiVoiceSample,
   getVoiceSampleText,
   injectNarrationAudioIntoSource,
+  pickAutoNarrationVoice,
   removeNarrationFromSource,
   resolveVoiceSamplePath,
   updateNarrationInSource,
@@ -121,8 +124,10 @@ export {
 } from './attachments.js';
 export type { ProcessedAttachmentsResult } from './attachments.js';
 export {
+  MAX_SINGLE_CLIP_DURATION_SECONDS,
   SnapshotAccessError,
   WorkspaceSnapshotStore,
+  clampSingleClipDurationInRootSource,
   createNewVideoInWorkspace,
   deleteCompositionFromWorkspace,
   deleteCompositionsForUser,
@@ -144,4 +149,12 @@ export {
   sanitizeUserNamespace,
   savedAssetsToUploadedFiles,
 } from './sessions.js';
+export {
+  buildStitchedCompositionTsx,
+  extractTimelineConfigFromTsx,
+  resolveSourceCompositionExports,
+  saveTimelineToWorkspace,
+  updateOrInsertCompositionInRootSource,
+} from './timeline.js';
+export type { ResolvedSourceCompositionExport } from './timeline.js';
 export { STUDIO_AI_BASE_PATH, createStudioAiMiddleware } from './middleware.js';

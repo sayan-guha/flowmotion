@@ -46,7 +46,12 @@ export function Audio({
   const collectAudioSample = useAudioSampleCollector();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const resolvedVolume = clampVolume(typeof volume === 'function' ? volume(localFrame) : volume);
+  const ownPlaybackRate = Math.max(0.1, playbackRate);
+  const effectivePlaybackRate = Math.max(0.1, ownPlaybackRate * (sequence.speedMultiplier ?? 1));
+  const effectiveVolume = clampVolume(
+    (typeof volume === 'function' ? volume(localFrame) : volume) * (sequence.clipVolume ?? 1),
+  );
+  const effectiveMuted = muted || timeline.muted || Boolean(sequence.clipMuted);
   const effectiveEndAt = endAt;
   const withinBounds =
     localFrame >= 0 && (effectiveEndAt === undefined || localFrame < effectiveEndAt);
@@ -62,9 +67,11 @@ export function Audio({
       startFrom,
       endAt: effectiveEndAt,
       loop,
-      playbackRate: Math.max(0.1, playbackRate),
-      volume: resolvedVolume,
-      muted: muted || timeline.muted,
+      playbackRate: effectivePlaybackRate,
+      audioPlaybackRate: ownPlaybackRate,
+      fps,
+      volume: effectiveVolume,
+      muted: effectiveMuted,
       name,
     });
   }
@@ -79,18 +86,18 @@ export function Audio({
       return;
     }
 
-    const rate = Math.max(0.1, playbackRate * timeline.playbackRate);
+    const rate = Math.max(0.1, effectivePlaybackRate * timeline.playbackRate);
     el.playbackRate = rate;
     el.loop = loop;
-    el.muted = muted || timeline.muted;
-    el.volume = clampVolume(resolvedVolume * timeline.volume);
+    el.muted = effectiveMuted;
+    el.volume = clampVolume(effectiveVolume * timeline.volume);
 
     if (!withinBounds || !timeline.playing) {
       if (!el.paused) {
         el.pause();
       }
       if (withinBounds) {
-        const targetSec = (localFrame / fps) * Math.max(0.1, playbackRate) + startFrom / fps;
+        const targetSec = (localFrame / fps) * ownPlaybackRate + startFrom / fps;
         if (Number.isFinite(el.duration) && el.duration > 0) {
           const wrapped = loop ? targetSec % el.duration : Math.min(el.duration, Math.max(0, targetSec));
           if (Math.abs(el.currentTime - wrapped) > 0.08) {
@@ -101,7 +108,7 @@ export function Audio({
       return;
     }
 
-    const targetSec = (localFrame / fps) * Math.max(0.1, playbackRate) + startFrom / fps;
+    const targetSec = (localFrame / fps) * ownPlaybackRate + startFrom / fps;
     if (Number.isFinite(el.duration) && el.duration > 0) {
       const wrapped = loop ? targetSec % el.duration : targetSec;
       if (!loop && wrapped >= el.duration) {
@@ -128,10 +135,11 @@ export function Audio({
     fps,
     src,
     startFrom,
-    playbackRate,
+    ownPlaybackRate,
+    effectivePlaybackRate,
     loop,
-    muted,
-    resolvedVolume,
+    effectiveMuted,
+    effectiveVolume,
     withinBounds,
   ]);
 

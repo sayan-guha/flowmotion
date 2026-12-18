@@ -1,3 +1,5 @@
+import type { TimelineConfig } from '../../core/timeline.js';
+
 export type AiProviderId = 'gemini' | 'openai' | 'anthropic' | 'ollama';
 
 export interface AiProviderSettings {
@@ -188,7 +190,7 @@ export interface ParsedAiPayload {
   explanation: string;
   compositionId?: string;
   files: GeneratedFileEdit[];
-  narrations?: Array<{ text: string; startFrame?: number; label?: string }>;
+  narrations?: Array<{ text: string; startFrame?: number; label?: string; voice?: string }>;
 }
 
 export interface AiProviderCallInput {
@@ -455,8 +457,26 @@ export interface PersistedVideoRecord {
   autoNarrate?: boolean;
   narrationVoice?: string;
   narrations?: PersistedNarrationItem[];
+  timelineConfig?: TimelineConfig;
   entries: PersistedChatEntry[];
   uploadedFiles: PersistedUploadedFile[];
+}
+
+export interface SaveTimelineRequest {
+  targetCompositionId?: string;
+  overwrite?: boolean;
+  config: TimelineConfig;
+}
+
+export interface SaveTimelineResponse {
+  compositionId: string;
+  updatedFiles: string[];
+  durationInFrames: number;
+  width: number;
+  height: number;
+  fps: number;
+  snapshotId: string;
+  config: TimelineConfig;
 }
 
 export interface VideoLibraryItem {

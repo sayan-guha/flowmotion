@@ -16,7 +16,7 @@ export const AUDIO_CHANNELS = 2;
  */
 export function consolidateAudioSamples(
   samples: readonly AudioTrackFrameSample[],
-  _fps: number,
+  masterFps: number,
 ): AudioTrackDescriptor[] {
   if (samples.length === 0) {
     return [];
@@ -41,13 +41,20 @@ export function consolidateAudioSamples(
       const first = segment[0]!;
       const last = segment[segment.length - 1]!;
       const volumes = segment.map((s) => (s.muted ? 0 : s.volume));
+      const sampleFps = Math.max(1, first.fps ?? masterFps);
+      const safeMasterFps = Math.max(1, masterFps);
+      const ownRate = first.audioPlaybackRate ?? first.playbackRate;
+      const trimmedSourceFrames =
+        first.localFrame > 0 ? first.localFrame * Math.max(0.1, ownRate) : 0;
+      const effectiveStartFrom =
+        ((first.startFrom + trimmedSourceFrames) * safeMasterFps) / sampleFps;
 
       descriptors.push({
         trackId,
         src: first.src,
         timelineStartFrame: first.globalFrame,
         timelineEndFrame: last.globalFrame + 1,
-        startFrom: first.startFrom,
+        startFrom: effectiveStartFrom,
         endAt: first.endAt,
         loop: first.loop,
         playbackRate: first.playbackRate,

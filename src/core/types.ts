@@ -99,6 +99,14 @@ export interface SequenceContextValue {
   absoluteFrom: number;
   relativeFrom: number;
   durationInFrames: number;
+  /** Optional explicit frame override injected by <Clip> or <Freeze>. */
+  frameOverride?: number;
+  /** Playback speed multiplier inherited from an enclosing <Clip>. */
+  speedMultiplier?: number;
+  /** Forces audio muted when true (e.g. inside <Freeze> or muted <Clip>). */
+  clipMuted?: boolean;
+  /** Volume multiplier (0..1) inherited from an enclosing <Clip>. */
+  clipVolume?: number;
 }
 
 export interface AudioTrackFrameSample {
@@ -111,6 +119,10 @@ export interface AudioTrackFrameSample {
   endAt?: number;
   loop: boolean;
   playbackRate: number;
+  /** Native <Audio> playbackRate before applying enclosing <Clip> speed. */
+  audioPlaybackRate?: number;
+  /** Video FPS of the composition owning this <Audio> element. */
+  fps?: number;
   volume: number;
   muted: boolean;
   name?: string;

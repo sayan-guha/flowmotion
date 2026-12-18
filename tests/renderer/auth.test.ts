@@ -38,7 +38,10 @@ describe('SQLite User Management & Strict Per-User Isolation', () => {
     const workDir = await mkdtemp(join(tmpRoot, 'test-auth-server-'));
     cleanups.push(() => rm(workDir, { recursive: true, force: true }));
 
-    await cp(resolve('examples/basic'), workDir, { recursive: true });
+    await cp(resolve('examples/basic'), workDir, {
+      recursive: true,
+      filter: (src) => !/[\\/]\.flowmotion(?:[\\/]|$)/.test(src),
+    });
 
     const server = await startStudioServer({
       entryPoint: join(workDir, 'src', 'index.tsx'),

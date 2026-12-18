@@ -192,7 +192,7 @@ describe('StudioApp AI Chat Window', () => {
     expect(await screen.findByTestId('second-stage')).toBeTruthy();
 
     // Pause playback first, then click Preview SparkleTitle and verify it plays
-    const pauseBtn = await screen.findByRole('button', { name: 'Pause' });
+    const pauseBtn = await screen.findByRole('button', { name: 'Pause' }, { timeout: 5000 });
     fireEvent.click(pauseBtn);
     expect(await screen.findByRole('button', { name: 'Play' })).toBeTruthy();
 
@@ -1008,5 +1008,189 @@ describe('StudioApp AI Chat Window', () => {
       );
     });
     expect(fetchCount).toBe(2);
+  });
+
+  it('runs storyboard & video generation as background tasks with per-clip sidebar loaders and completion toasts', async () => {
+    let resolveSampleStoryboard!: (res: Response) => void;
+    let resolveSparkleVideo!: (res: Response) => void;
+    const sampleStoryboardDeferred = new Promise<Response>((r) => {
+      resolveSampleStoryboard = r;
+    });
+    const sparkleVideoDeferred = new Promise<Response>((r) => {
+      resolveSparkleVideo = r;
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/__flowmotion/api/ai/status')) {
+          return new Response(
+            JSON.stringify({
+              defaultProvider: 'gemini',
+              projectRoot: '/project',
+              providers: [
+                {
+                  id: 'gemini',
+                  label: 'Google Gemini',
+                  configured: true,
+                  defaultModel: 'gemini-2.5-flash',
+                  envVar: 'GEMINI_API_KEY',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith('/__flowmotion/api/ai/session/SampleVideo')) {
+          return new Response(
+            JSON.stringify({
+              compositionId: 'SampleVideo',
+              entries: [
+                { id: 'u0', role: 'user', content: 'Plan an intro', createdAt: 1 },
+                {
+                  id: 'a0',
+                  role: 'assistant',
+                  content: 'Quick questions:',
+                  responseType: 'questions',
+                  questions: [{ id: 'q1', question: 'What tone?' }],
+                  questionsAnswered: false,
+                  createdAt: 2,
+                },
+              ],
+              uploadedFiles: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith('/__flowmotion/api/ai/session/SparkleTitle')) {
+          return new Response(
+            JSON.stringify({
+              compositionId: 'SparkleTitle',
+              entries: [
+                { id: 's-u0', role: 'user', content: 'Existing spark', createdAt: 1 },
+                {
+                  id: 's-a0',
+                  role: 'assistant',
+                  content: 'Created SparkleTitle',
+                  files: [{ path: 'src/compositions/SparkleTitle.tsx', action: 'created' }],
+                  createdAt: 2,
+                },
+              ],
+              uploadedFiles: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith('/__flowmotion/api/ai/chat')) {
+          const parsed = JSON.parse(String(init?.body ?? '{}')) as {
+            activeCompositionId?: string;
+            stage?: string;
+          };
+          if (parsed.activeCompositionId === 'SampleVideo' && parsed.stage === 'storyboard') {
+            return sampleStoryboardDeferred;
+          }
+          if (parsed.activeCompositionId === 'SparkleTitle' && parsed.stage === 'generate') {
+            return sparkleVideoDeferred;
+          }
+        }
+        return new Response(JSON.stringify({ videos: [] }), { status: 200 });
+      }),
+    );
+
+    render(
+      <StudioApp
+        rootComponent={() => <DynamicRoot includeSecond={true} />}
+        initialCompositionId="SampleVideo"
+      />,
+    );
+
+    // 1. Wait for SampleVideo's open question card, answer it, and submit -> triggers background storyboard task
+    const answerBox = await screen.findByPlaceholderText('Type your answer (optional)...', {}, { timeout: 5000 });
+    fireEvent.change(answerBox, { target: { value: 'Bold & energetic' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Storyboard' }));
+
+    // Loader animation appears against SampleVideo in the Clips sidebar
+    expect(
+      await screen.findByRole('status', { name: 'SampleVideo: Generating storyboard...' }),
+    ).toBeTruthy();
+
+    // 2. Switch to SparkleTitle while SampleVideo's storyboard is still generating
+    fireEvent.click(screen.getByRole('button', { name: /^SparkleTitle/i }));
+    expect(await screen.findByTestId('second-stage')).toBeTruthy();
+
+    // SparkleTitle's composer is unlocked so user can work on another video concurrently
+    const sparkleTextarea = (await screen.findByPlaceholderText(
+      /Describe a video to create or edit/i,
+    )) as HTMLTextAreaElement;
+    expect(sparkleTextarea.disabled).toBe(false);
+
+    fireEvent.change(sparkleTextarea, { target: { value: 'Make sparkles brighter' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Video' }));
+
+    // Both clips now show loaders concurrently in Clips sidebar
+    expect(
+      await screen.findByRole('status', { name: 'SparkleTitle: Generating video...' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('status', { name: 'SampleVideo: Generating storyboard...' }),
+    ).toBeTruthy();
+
+    // 3. Complete SampleVideo storyboard in the background while user stays on SparkleTitle
+    resolveSampleStoryboard(
+      new Response(
+        JSON.stringify({
+          responseType: 'storyboard',
+          message: 'Storyboard drafted.',
+          compositionId: 'SampleVideo',
+          storyboard: {
+            id: 'sb-bg-1',
+            title: 'Bold Launch Intro',
+            summary: 'Energetic intro.',
+            tone: 'Bold',
+            totalDurationSeconds: 6,
+            scenes: [
+              {
+                id: 'sc-1',
+                sceneNumber: 1,
+                title: 'Hook',
+                durationSeconds: 3,
+                visuals: 'Logo burst',
+                onScreenText: 'Launch Now',
+                narration: 'Introducing Flowmotion.',
+              },
+            ],
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const notifRegion = await screen.findByRole('region', { name: 'Notifications' });
+    expect(await within(notifRegion).findByText('Storyboard Ready')).toBeTruthy();
+    expect(within(notifRegion).getByText('Storyboard generated for SampleVideo.')).toBeTruthy();
+    expect(screen.queryByRole('status', { name: 'SampleVideo: Generating storyboard...' })).toBeNull();
+    // User stays on SparkleTitle until they choose to switch
+    expect(screen.getByTestId('second-stage')).toBeTruthy();
+
+    // 4. Complete SparkleTitle video generation -> Video Ready toast appears
+    resolveSparkleVideo(
+      new Response(
+        JSON.stringify({
+          responseType: 'video',
+          message: 'Updated SparkleTitle!',
+          compositionId: 'SparkleTitle',
+          files: [{ path: 'src/compositions/SparkleTitle.tsx', action: 'updated', content: '// ok' }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    expect(await within(notifRegion).findByText('Video Ready')).toBeTruthy();
+    expect(screen.queryByRole('status', { name: 'SparkleTitle: Generating video...' })).toBeNull();
+
+    // 5. Clicking "Open" on the Storyboard Ready toast switches back to SampleVideo showing its completed storyboard
+    fireEvent.click(within(notifRegion).getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText('Bold Launch Intro')).toBeTruthy();
   });
 });

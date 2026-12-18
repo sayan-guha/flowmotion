@@ -108,6 +108,7 @@ export function SceneElementsTray({
   onPromptSelectedElement,
 }: SceneElementsTrayProps) {
   const [filter, setFilter] = useState<'all' | SceneElementCategory | 'narration'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState(false);
   const [quickPrompt, setQuickPrompt] = useState('');
 
@@ -253,16 +254,36 @@ export function SceneElementsTray({
     [narrations],
   );
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
   const filteredElements = useMemo(() => {
     if (filter === 'narration') return [];
-    if (filter === 'all') return elements;
-    return elements.filter((el) => el.category === filter);
-  }, [elements, filter]);
+    const byCat = filter === 'all' ? elements : elements.filter((el) => el.category === filter);
+    if (!normalizedSearch) return byCat;
+    return byCat.filter((el) => {
+      const catLabel = CATEGORY_META[el.category].label.toLowerCase();
+      return (
+        el.label.toLowerCase().includes(normalizedSearch) ||
+        (el.textPreview?.toLowerCase().includes(normalizedSearch) ?? false) ||
+        el.category.toLowerCase().includes(normalizedSearch) ||
+        catLabel.includes(normalizedSearch) ||
+        el.id.toLowerCase().includes(normalizedSearch)
+      );
+    });
+  }, [elements, filter, normalizedSearch]);
 
   const filteredNarrations = useMemo(() => {
-    if (filter === 'all' || filter === 'narration') return sortedNarrations;
-    return [];
-  }, [sortedNarrations, filter]);
+    const byCat = filter === 'all' || filter === 'narration' ? sortedNarrations : [];
+    if (!normalizedSearch) return byCat;
+    return byCat.filter((nar) => {
+      return (
+        nar.text.toLowerCase().includes(normalizedSearch) ||
+        (nar.label?.toLowerCase().includes(normalizedSearch) ?? false) ||
+        nar.voice.toLowerCase().includes(normalizedSearch) ||
+        `f${nar.startFrame}`.includes(normalizedSearch)
+      );
+    });
+  }, [sortedNarrations, filter, normalizedSearch]);
 
   const totalItemCount = elements.length + narrations.length;
 
@@ -325,6 +346,29 @@ export function SceneElementsTray({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {!collapsed && (
+            <div className="fm-tray-search-wrap">
+              <input
+                type="search"
+                className="fm-tray-search-input"
+                aria-label="Search scene elements"
+                placeholder="Search elements..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="fm-tray-search-clear"
+                  aria-label="Clear scene elements search"
+                  onClick={() => setSearchQuery('')}
+                  title="Clear search"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )}
           <button
             type="button"
             className={`fm-btn ${narrationOpen ? 'active' : ''}`}
@@ -367,7 +411,9 @@ export function SceneElementsTray({
               </div>
             ) : filteredElements.length === 0 && filteredNarrations.length === 0 ? (
               <div className="fm-comp-sub" style={{ padding: '2px 0' }}>
-                No visible scene elements at frame {currentFrame}.
+                {normalizedSearch
+                  ? `No scene elements matching "${searchQuery.trim()}".`
+                  : `No visible scene elements at frame ${currentFrame}.`}
               </div>
             ) : (
               <>

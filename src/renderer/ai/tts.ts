@@ -12,6 +12,7 @@ import {
 import type {
   AiTtsCallInput,
   AiTtsCallResult,
+  NewVideoThemeId,
   OpenAiTtsModel,
   OpenAiTtsVoice,
 } from './types.js';
@@ -185,6 +186,68 @@ export async function generateOpenAiSpeech({
  */
 export function getVoiceSampleText(voice: string, language?: string): string {
   return getLocalizedVoiceSampleText(voice, language);
+}
+
+const CONVERSATION_SPEAKER_VOICES: readonly OpenAiTtsVoice[] = [
+  'coral',
+  'ash',
+  'nova',
+  'onyx',
+  'sage',
+  'echo',
+];
+
+/**
+ * Automatically chooses an appropriate OpenAI TTS voice based on the video language,
+ * theme/storyboard tone, and speaker index/label so dialogues sound distinct and natural
+ * without requiring the user to hand-pick a primary voice upfront.
+ */
+export function pickAutoNarrationVoice(options: {
+  language?: string;
+  theme?: NewVideoThemeId;
+  tone?: string;
+  label?: string;
+  text?: string;
+  speakerIndex?: number;
+}): OpenAiTtsVoice {
+  const idx = Math.max(0, Math.round(options.speakerIndex ?? 0));
+  const theme = options.theme ?? 'blank';
+  const langSlug = getLanguageSlug(options.language);
+  const hint = `${options.tone ?? ''} ${options.label ?? ''}`.toLowerCase();
+
+  if (theme === 'conversation' || /\b(speaker|character|host|guest|alice|bob|person)\b/.test(hint)) {
+    const langOffset = langSlug === 'en' ? 0 : (langSlug.charCodeAt(0) % CONVERSATION_SPEAKER_VOICES.length);
+    return CONVERSATION_SPEAKER_VOICES[(idx + langOffset) % CONVERSATION_SPEAKER_VOICES.length]!;
+  }
+
+  if (idx > 0) {
+    return CONVERSATION_SPEAKER_VOICES[idx % CONVERSATION_SPEAKER_VOICES.length]!;
+  }
+
+  if (/\b(warm|friendly|casual|playful|fun|story)\b/.test(hint) || theme === 'stick') {
+    return langSlug === 'en' ? 'nova' : 'coral';
+  }
+  if (/\b(calm|analytical|report|formal|executive|technical|news)\b/.test(hint) || theme === 'charts') {
+    return 'sage';
+  }
+  if (/\b(bold|dramatic|cinematic|deep|serious)\b/.test(hint)) {
+    return 'onyx';
+  }
+  if (theme === 'text-image') {
+    return 'coral';
+  }
+
+  // Language-aware clear multilingual default
+  if (langSlug === 'es' || langSlug === 'fr' || langSlug === 'pt' || langSlug === 'it') {
+    return 'coral';
+  }
+  if (langSlug === 'de' || langSlug === 'ja' || langSlug === 'ko' || langSlug === 'zh') {
+    return 'sage';
+  }
+  if (langSlug === 'hi' || langSlug === 'ar') {
+    return 'alloy';
+  }
+  return 'coral';
 }
 
 /**

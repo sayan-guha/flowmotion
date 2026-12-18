@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import type { Plugin } from 'vite';
@@ -21,6 +21,26 @@ function getFlowmotionPackageRoot(): string {
   const here = dirname(fileURLToPath(import.meta.url));
   // Works from both src/renderer/ (dev/vitest) and dist/renderer/ (built)
   return resolve(here, '..', '..');
+}
+
+function getDocsMimeType(filePath: string): string {
+  switch (extname(filePath).toLowerCase()) {
+    case '.html':
+      return 'text/html; charset=utf-8';
+    case '.png':
+      return 'image/png';
+    case '.jpg':
+    case '.jpeg':
+      return 'image/jpeg';
+    case '.svg':
+      return 'image/svg+xml';
+    case '.pdf':
+      return 'application/pdf';
+    case '.css':
+      return 'text/css; charset=utf-8';
+    default:
+      return 'application/octet-stream';
+  }
 }
 
 function getImportTargets(packageRoot: string): {
@@ -487,6 +507,56 @@ export function flowmotionVitePlugin({
         exportOverride,
         authStore,
         authEnabled,
+      });
+
+      const docsRoot = resolve(packageRoot, 'docs');
+      server.middlewares.use('/__flowmotion/docs', (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          next();
+          return;
+        }
+        const rawPath = (req.url?.split('?')[0] ?? '/').trim();
+        let decodedPath: string;
+        try {
+          decodedPath = decodeURIComponent(rawPath);
+        } catch {
+          res.statusCode = 400;
+          res.end('Bad docs path');
+          return;
+        }
+        const relTrimmed = decodedPath.replace(/^\/+/, '');
+        const segments = relTrimmed.split('/').filter(Boolean);
+        if (segments.some((s) => s === '..')) {
+          res.statusCode = 403;
+          res.end('Forbidden');
+          return;
+        }
+        const relTarget = relTrimmed === '' ? 'Flowmotion_Help_Manual.html' : relTrimmed;
+        const absTarget = resolve(docsRoot, relTarget);
+        const relFromDocs = relative(docsRoot, absTarget);
+        if (!relFromDocs || relFromDocs.startsWith('..') || isAbsolute(relFromDocs)) {
+          res.statusCode = 403;
+          res.end('Forbidden');
+          return;
+        }
+        if (!existsSync(absTarget)) {
+          res.statusCode = 404;
+          res.end('Documentation file not found');
+          return;
+        }
+        const info = statSync(absTarget);
+        if (!info.isFile()) {
+          res.statusCode = 404;
+          res.end('Documentation file not found');
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', getDocsMimeType(absTarget));
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        createReadStream(absTarget).pipe(res);
       });
 
       server.middlewares.use(authMiddleware);

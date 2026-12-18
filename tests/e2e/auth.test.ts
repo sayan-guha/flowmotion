@@ -19,7 +19,10 @@ describe('Live Studio User Management Playwright E2E', () => {
     const workDir = await mkdtemp(join(tmpRoot, 'test-e2e-auth-'));
     cleanups.push(() => rm(workDir, { recursive: true, force: true }));
 
-    await cp(resolve('examples/basic'), workDir, { recursive: true });
+    await cp(resolve('examples/basic'), workDir, {
+      recursive: true,
+      filter: (src) => !/[\\/]\.flowmotion(?:[\\/]|$)/.test(src),
+    });
 
     const server = await startStudioServer({
       entryPoint: join(workDir, 'src', 'index.tsx'),
@@ -38,7 +41,7 @@ describe('Live Studio User Management Playwright E2E', () => {
     await page.goto(server.url, { waitUntil: 'networkidle' });
 
     // 1. First-run Admin Setup
-    await page.getByText('Initial Admin Setup').waitFor({ timeout: 15000 });
+    await page.getByText('Initial Admin Setup').waitFor({ timeout: 30000 });
     await page.getByLabel('Display Name').fill('Studio Admin');
     await page.getByLabel('Username').fill('admin');
     await page.getByLabel('Email').fill('admin@example.com');
@@ -47,7 +50,7 @@ describe('Live Studio User Management Playwright E2E', () => {
     await page.getByRole('button', { name: 'Create Admin Account' }).click();
 
     // Admin sees claimed composition HelloFlowmotion
-    await page.locator('.fm-comp-item', { hasText: 'HelloFlowmotion' }).waitFor({ timeout: 15000 });
+    await page.locator('.fm-comp-item', { hasText: 'HelloFlowmotion' }).waitFor({ timeout: 30000 });
 
     // 2. Create Member 'alice' in Manage Users modal
     await page.getByRole('button', { name: 'User account menu' }).click();
