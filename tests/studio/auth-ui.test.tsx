@@ -338,4 +338,236 @@ describe('StudioApp AuthGate, Strict Scoping & Admin User Management UI', () => 
     expect(await screen.findByRole('menuitem', { name: 'Profile & Security' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Manage Users' })).toBeNull();
   });
+
+  it('hides LLM Provider/Model/API Key/Temperature from Members in AI Chat Settings while keeping Theme/Language/Guided Plan accessible', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+
+        if (url.endsWith('/__flowmotion/api/auth/status')) {
+          return new Response(
+            JSON.stringify({
+              authEnabled: true,
+              initialized: true,
+              selfSignupEnabled: false,
+              user: {
+                id: 'u-bob',
+                username: 'bob',
+                email: 'bob@example.com',
+                displayName: 'Bob Member',
+                role: 'member',
+                status: 'active',
+                createdAt: 1000,
+                updatedAt: 1000,
+                lastLoginAt: 1000,
+              },
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/videos')) {
+          return new Response(
+            JSON.stringify({
+              videos: [{ compositionId: 'MemberVideo', messageCount: 0, uploadCount: 0, uploadedFiles: [] }],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/status')) {
+          return new Response(
+            JSON.stringify({
+              defaultProvider: 'openai',
+              projectRoot: '/project',
+              adminManaged: true,
+              canManageAiSettings: false,
+              adminSettings: {
+                provider: 'openai',
+                model: 'gpt-4o-mini',
+                temperature: 0.4,
+                hasApiKey: true,
+                configuredProviders: ['openai'],
+              },
+              providers: [
+                {
+                  id: 'openai',
+                  label: 'OpenAI',
+                  configured: true,
+                  defaultModel: 'gpt-4o-mini',
+                  envVar: 'OPENAI_API_KEY',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.includes('/__flowmotion/api/ai/session/')) {
+          return new Response(JSON.stringify({ video: null }), { status: 200 });
+        }
+
+        return new Response('{}', { status: 404 });
+      }),
+    );
+
+    render(<StudioApp rootComponent={DualUserRoot} />);
+
+    // Open AI Chat Settings drawer
+    const settingsBtn = await screen.findByRole('button', { name: 'Settings' });
+    fireEvent.click(settingsBtn);
+
+    expect(
+      await screen.findByText('LLM provider, model, and API key are managed by your administrator.'),
+    ).toBeTruthy();
+
+    // LLM credentials/provider controls are absent from the DOM
+    expect(document.getElementById('fm-ai-provider')).toBeNull();
+    expect(document.getElementById('fm-ai-model')).toBeNull();
+    expect(document.getElementById('fm-ai-key')).toBeNull();
+    expect(document.getElementById('fm-ai-temperature')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save for All Users' })).toBeNull();
+
+    // Video generation preferences remain accessible
+    expect(screen.getByLabelText('Video theme')).toBeTruthy();
+    expect(screen.getByLabelText('Video language')).toBeTruthy();
+    expect(screen.getByText('Guided Plan')).toBeTruthy();
+  });
+
+  it('allows Admins to configure and persist global LLM Provider/Model/API Key via Save for All Users', async () => {
+    const adminPutPayloads: Array<Record<string, unknown>> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+
+        if (url.endsWith('/__flowmotion/api/auth/status')) {
+          return new Response(
+            JSON.stringify({
+              authEnabled: true,
+              initialized: true,
+              selfSignupEnabled: false,
+              user: {
+                id: 'u-admin',
+                username: 'admin',
+                email: 'admin@example.com',
+                displayName: 'Admin User',
+                role: 'admin',
+                status: 'active',
+                createdAt: 1000,
+                updatedAt: 1000,
+                lastLoginAt: 1000,
+              },
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/videos')) {
+          return new Response(
+            JSON.stringify({
+              videos: [{ compositionId: 'AdminVideo', messageCount: 0, uploadCount: 0, uploadedFiles: [] }],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/status')) {
+          return new Response(
+            JSON.stringify({
+              defaultProvider: 'gemini',
+              projectRoot: '/project',
+              adminManaged: true,
+              canManageAiSettings: true,
+              adminSettings: null,
+              providers: [
+                {
+                  id: 'gemini',
+                  label: 'Google Gemini',
+                  configured: false,
+                  defaultModel: 'gemini-2.5-flash',
+                  envVar: 'GEMINI_API_KEY',
+                },
+                {
+                  id: 'openai',
+                  label: 'OpenAI',
+                  configured: false,
+                  defaultModel: 'gpt-4o-mini',
+                  defaultBaseUrl: 'https://api.openai.com/v1',
+                  envVar: 'OPENAI_API_KEY',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.endsWith('/__flowmotion/api/ai/admin-settings') && method === 'PUT') {
+          const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+          adminPutPayloads.push(body);
+          return new Response(
+            JSON.stringify({
+              adminManaged: true,
+              canManageAiSettings: true,
+              settings: {
+                provider: body.provider,
+                model: body.model,
+                temperature: body.temperature ?? null,
+                hasApiKey: true,
+                configuredProviders: [String(body.provider)],
+              },
+              providers: [
+                {
+                  id: 'openai',
+                  label: 'OpenAI',
+                  configured: true,
+                  defaultModel: 'gpt-4o-mini',
+                  defaultBaseUrl: 'https://api.openai.com/v1',
+                  envVar: 'OPENAI_API_KEY',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.includes('/__flowmotion/api/ai/session/')) {
+          return new Response(JSON.stringify({ video: null }), { status: 200 });
+        }
+
+        return new Response('{}', { status: 404 });
+      }),
+    );
+
+    render(<StudioApp rootComponent={DualUserRoot} />);
+
+    const settingsBtn = await screen.findByRole('button', { name: 'Settings' });
+    fireEvent.click(settingsBtn);
+
+    const providerSelect = await waitFor(() => {
+      const el = document.getElementById('fm-ai-provider') as HTMLSelectElement | null;
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    fireEvent.change(providerSelect, { target: { value: 'openai' } });
+
+    const modelInput = document.getElementById('fm-ai-model') as HTMLInputElement;
+    fireEvent.change(modelInput, { target: { value: 'gpt-4o-mini' } });
+
+    const keyInput = document.getElementById('fm-ai-key') as HTMLInputElement;
+    fireEvent.change(keyInput, { target: { value: 'sk-ui-admin-key' } });
+
+    const saveBtn = screen.getByRole('button', { name: 'Save for All Users' });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => expect(adminPutPayloads.length).toBe(1));
+    expect(adminPutPayloads[0]).toMatchObject({
+      provider: 'openai',
+      model: 'gpt-4o-mini',
+      apiKey: 'sk-ui-admin-key',
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
@@ -59,12 +59,14 @@ import {
   updateNarrationInSource,
 } from './tts.js';
 import type {
+  AdminAiSettingsResponse,
   AiChatStage,
   AiGenerateRequest,
   AiGenerateResponse,
   AiListModelsRequest,
   AiProviderCallResult,
   AiProviderHandler,
+  AiProviderId,
   AiTtsHandler,
   AiTtsRequest,
   AiTtsResponse,
@@ -79,11 +81,15 @@ import type {
   NewVideoRequest,
   NewVideoResponse,
   NewVideoThemeId,
+  PersistedAdminAiSettings,
   PersistedChatEntry,
   PersistedNarrationItem,
+  ProviderStatus,
+  PublicAdminAiSettings,
   SaveTimelineRequest,
   SaveTimelineResponse,
   ThemeComplianceSummary,
+  UpdateAdminAiSettingsRequest,
   UpdateNarrationRequest,
   UpdateNarrationResponse,
 } from './types.js';
@@ -307,6 +313,123 @@ export function createStudioAiMiddleware({
     { compositionId: string; prevNarrations: PersistedNarrationItem[]; ownerUserId?: string }
   >();
 
+  const VALID_AI_PROVIDERS = new Set<AiProviderId>(['gemini', 'openai', 'anthropic', 'ollama']);
+  const ADMIN_AI_SETTINGS_FILE = resolve(projectRoot, '.flowmotion', 'ai-settings.json');
+
+  const loadAdminAiSettings = (): PersistedAdminAiSettings | null => {
+    if (authStore) {
+      return authStore.getAdminAiSettings();
+    }
+    if (!existsSync(ADMIN_AI_SETTINGS_FILE)) return null;
+    try {
+      const parsed = JSON.parse(readFileSync(ADMIN_AI_SETTINGS_FILE, 'utf8')) as PersistedAdminAiSettings;
+      return parsed && typeof parsed === 'object' && parsed.provider ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const saveAdminAiSettings = (
+    input: UpdateAdminAiSettingsRequest,
+    actor: AuthUser | null,
+    ipAddress?: string,
+  ): PersistedAdminAiSettings => {
+    if (authStore) {
+      return authStore.setAdminAiSettings(input, actor, ipAddress);
+    }
+    const existing = loadAdminAiSettings();
+    const nextApiKeys: NonNullable<PersistedAdminAiSettings['apiKeys']> = {
+      ...(existing?.apiKeys ?? {}),
+    };
+    const nextBaseUrls: NonNullable<PersistedAdminAiSettings['baseUrls']> = {
+      ...(existing?.baseUrls ?? {}),
+    };
+    if (input.clearApiKey === true) {
+      delete nextApiKeys[input.provider];
+    } else if (typeof input.apiKey === 'string' && input.apiKey.trim().length > 0) {
+      nextApiKeys[input.provider] = input.apiKey.trim();
+    }
+    if (typeof input.baseUrl === 'string') {
+      const trimmedUrl = input.baseUrl.trim();
+      if (trimmedUrl) {
+        nextBaseUrls[input.provider] = trimmedUrl;
+      } else {
+        delete nextBaseUrls[input.provider];
+      }
+    }
+    const normalizedTemp =
+      input.temperature === null
+        ? null
+        : typeof input.temperature === 'number' && Number.isFinite(input.temperature)
+          ? Math.min(2, Math.max(0, input.temperature))
+          : existing?.temperature;
+    const saved: PersistedAdminAiSettings = {
+      provider: input.provider,
+      ...(typeof input.model === 'string' && input.model.trim().length > 0
+        ? { model: input.model.trim() }
+        : {}),
+      ...(nextBaseUrls[input.provider] ? { baseUrl: nextBaseUrls[input.provider] } : {}),
+      ...(normalizedTemp !== undefined ? { temperature: normalizedTemp } : {}),
+      apiKeys: nextApiKeys,
+      baseUrls: nextBaseUrls,
+      updatedAt: Date.now(),
+      updatedBy: actor?.username,
+    };
+    mkdirSync(dirname(ADMIN_AI_SETTINGS_FILE), { recursive: true });
+    writeFileSync(ADMIN_AI_SETTINGS_FILE, JSON.stringify(saved, null, 2), 'utf8');
+    return saved;
+  };
+
+  const toPublicAdminAiSettings = (
+    saved: PersistedAdminAiSettings | null,
+  ): PublicAdminAiSettings | null => {
+    if (!saved) return null;
+    const configuredProviders = (['gemini', 'openai', 'anthropic', 'ollama'] as AiProviderId[]).filter(
+      (id) => Boolean(saved.apiKeys?.[id]?.trim()),
+    );
+    return {
+      provider: saved.provider,
+      ...(saved.model ? { model: saved.model } : {}),
+      ...(saved.baseUrl ? { baseUrl: saved.baseUrl } : {}),
+      ...(saved.temperature !== undefined ? { temperature: saved.temperature } : {}),
+      hasApiKey: Boolean(saved.apiKeys?.[saved.provider]?.trim()),
+      configuredProviders,
+      updatedAt: saved.updatedAt,
+      ...(saved.updatedBy ? { updatedBy: saved.updatedBy } : {}),
+    };
+  };
+
+  const mergeProvidersWithAdminSettings = (
+    baseProviders: ProviderStatus[],
+    saved: PersistedAdminAiSettings | null,
+  ): ProviderStatus[] =>
+    baseProviders.map((p) => ({
+      ...p,
+      configured: p.configured || Boolean(saved?.apiKeys?.[p.id]?.trim()),
+    }));
+
+  const isMemberLocked = (user: AuthUser | null): boolean =>
+    Boolean(authEnabled && authStore && user && user.role !== 'admin');
+
+  const resolveEffectiveOpenAiCreds = (
+    user: AuthUser | null,
+    clientKey?: string,
+    clientBaseUrl?: string,
+    savedAdmin?: PersistedAdminAiSettings | null,
+  ): { apiKey?: string; baseUrl?: string } => {
+    const saved = savedAdmin ?? loadAdminAiSettings();
+    if (isMemberLocked(user)) {
+      return {
+        apiKey: saved?.apiKeys?.openai?.trim() || undefined,
+        baseUrl: saved?.baseUrls?.openai?.trim() || undefined,
+      };
+    }
+    return {
+      apiKey: clientKey?.trim() || saved?.apiKeys?.openai?.trim() || undefined,
+      baseUrl: clientBaseUrl?.trim() || saved?.baseUrls?.openai?.trim() || undefined,
+    };
+  };
+
   const getUser = (req: IncomingMessage): AuthUser | null =>
     (req as AuthenticatedRequest).flowmotionUser ?? null;
 
@@ -350,10 +473,66 @@ export function createStudioAiMiddleware({
       try {
         if (req.method === 'GET' && subRoute === '/status') {
           const status = getProviderStatuses(env);
+          const savedAdmin = loadAdminAiSettings();
+          const providers = mergeProvidersWithAdminSettings(status.providers, savedAdmin);
+          const canManageAiSettings = !authEnabled || user?.role === 'admin';
           sendJson(res, 200, {
             ...status,
+            defaultProvider: savedAdmin?.provider ?? status.defaultProvider,
+            providers,
             projectRoot,
+            adminManaged: authEnabled,
+            canManageAiSettings,
+            adminSettings: toPublicAdminAiSettings(savedAdmin),
           });
+          return;
+        }
+
+        if (req.method === 'GET' && subRoute === '/admin-settings') {
+          const status = getProviderStatuses(env);
+          const savedAdmin = loadAdminAiSettings();
+          const response: AdminAiSettingsResponse = {
+            adminManaged: authEnabled,
+            canManageAiSettings: !authEnabled || user?.role === 'admin',
+            settings: toPublicAdminAiSettings(savedAdmin),
+            providers: mergeProvidersWithAdminSettings(status.providers, savedAdmin),
+          };
+          sendJson(res, 200, response);
+          return;
+        }
+
+        if (req.method === 'PUT' && subRoute === '/admin-settings') {
+          if (authEnabled && user?.role !== 'admin') {
+            sendJson(res, 403, {
+              error: 'Only administrators can configure LLM provider, model, and API key settings.',
+            });
+            return;
+          }
+          const body = await readJsonBody<Partial<UpdateAdminAiSettingsRequest>>(req);
+          if (!body.provider || !VALID_AI_PROVIDERS.has(body.provider)) {
+            sendJson(res, 400, { error: 'A valid AI provider is required.' });
+            return;
+          }
+          const saved = saveAdminAiSettings(
+            {
+              provider: body.provider,
+              model: body.model,
+              apiKey: body.apiKey,
+              clearApiKey: body.clearApiKey,
+              baseUrl: body.baseUrl,
+              temperature: body.temperature,
+            },
+            user,
+            req.socket.remoteAddress,
+          );
+          const status = getProviderStatuses(env);
+          const response: AdminAiSettingsResponse = {
+            adminManaged: authEnabled,
+            canManageAiSettings: true,
+            settings: toPublicAdminAiSettings(saved),
+            providers: mergeProvidersWithAdminSettings(status.providers, saved),
+          };
+          sendJson(res, 200, response);
           return;
         }
 
@@ -510,13 +689,20 @@ export function createStudioAiMiddleware({
         }
 
         if (req.method === 'POST' && subRoute === '/models') {
+          if (authEnabled && user?.role !== 'admin') {
+            sendJson(res, 403, {
+              error: 'Only administrators can inspect or change AI provider models.',
+            });
+            return;
+          }
           const body = await readJsonBody<Partial<AiListModelsRequest>>(req);
+          const savedAdmin = loadAdminAiSettings();
           const { defaultProvider } = getProviderStatuses(env);
-          const provider = body.provider ?? defaultProvider;
+          const provider = body.provider ?? savedAdmin?.provider ?? defaultProvider;
           const models = await listAiModels({
             provider,
-            apiKey: body.apiKey,
-            baseUrl: body.baseUrl,
+            apiKey: body.apiKey?.trim() || savedAdmin?.apiKeys?.[provider],
+            baseUrl: body.baseUrl?.trim() || savedAdmin?.baseUrls?.[provider],
             env,
           });
           sendJson(res, 200, { provider, models });
@@ -533,7 +719,34 @@ export function createStudioAiMiddleware({
           }
 
           const { defaultProvider } = getProviderStatuses(env);
-          const provider = body.settings?.provider ?? defaultProvider;
+          const savedAdmin = loadAdminAiSettings();
+          const memberLocked = isMemberLocked(user);
+          const provider = memberLocked
+            ? (savedAdmin?.provider ?? defaultProvider)
+            : (body.settings?.provider ?? savedAdmin?.provider ?? defaultProvider);
+          const effectiveModel = memberLocked
+            ? savedAdmin?.model
+            : (body.settings?.model?.trim() ||
+                (!body.settings?.provider || body.settings.provider === savedAdmin?.provider
+                  ? savedAdmin?.model
+                  : undefined));
+          const effectiveApiKey = memberLocked
+            ? savedAdmin?.apiKeys?.[provider]
+            : (body.settings?.apiKey?.trim() || savedAdmin?.apiKeys?.[provider]);
+          const effectiveBaseUrl = memberLocked
+            ? (savedAdmin?.baseUrls?.[provider] ?? savedAdmin?.baseUrl)
+            : (body.settings?.baseUrl?.trim() || savedAdmin?.baseUrls?.[provider]);
+          const effectiveTemperature = memberLocked
+            ? savedAdmin?.temperature
+            : (body.settings?.temperature !== undefined
+                ? body.settings.temperature
+                : savedAdmin?.temperature);
+          const effectiveOpenAi = resolveEffectiveOpenAiCreds(
+            user,
+            body.openaiApiKey || (provider === 'openai' ? effectiveApiKey : undefined),
+            body.openaiBaseUrl || (provider === 'openai' ? effectiveBaseUrl : undefined),
+            savedAdmin,
+          );
 
           if (
             body.activeCompositionId &&
@@ -757,10 +970,10 @@ export function createStudioAiMiddleware({
             });
             aiResult = await handler({
               provider,
-              model: body.settings?.model,
-              apiKey: body.settings?.apiKey,
-              baseUrl: body.settings?.baseUrl,
-              temperature: body.settings?.temperature,
+              model: effectiveModel,
+              apiKey: effectiveApiKey,
+              baseUrl: effectiveBaseUrl,
+              temperature: effectiveTemperature,
               systemPrompt: questionsSystemPrompt,
               messages,
               env,
@@ -786,10 +999,10 @@ export function createStudioAiMiddleware({
             });
             aiResult = await handler({
               provider,
-              model: body.settings?.model,
-              apiKey: body.settings?.apiKey,
-              baseUrl: body.settings?.baseUrl,
-              temperature: body.settings?.temperature,
+              model: effectiveModel,
+              apiKey: effectiveApiKey,
+              baseUrl: effectiveBaseUrl,
+              temperature: effectiveTemperature,
               systemPrompt: storyboardSystemPrompt,
               messages,
               env,
@@ -812,10 +1025,10 @@ export function createStudioAiMiddleware({
           if (!aiResult) {
             aiResult = await handler({
               provider,
-              model: body.settings?.model,
-              apiKey: body.settings?.apiKey,
-              baseUrl: body.settings?.baseUrl,
-              temperature: body.settings?.temperature,
+              model: effectiveModel,
+              apiKey: effectiveApiKey,
+              baseUrl: effectiveBaseUrl,
+              temperature: effectiveTemperature,
               systemPrompt,
               messages,
               env,
@@ -843,10 +1056,10 @@ export function createStudioAiMiddleware({
               try {
                 const retryResult = await handler({
                   provider,
-                  model: body.settings?.model,
-                  apiKey: body.settings?.apiKey,
-                  baseUrl: body.settings?.baseUrl,
-                  temperature: body.settings?.temperature,
+                  model: effectiveModel,
+                  apiKey: effectiveApiKey,
+                  baseUrl: effectiveBaseUrl,
+                  temperature: effectiveTemperature,
                   systemPrompt,
                   messages: [
                     ...messages,
@@ -909,12 +1122,8 @@ export function createStudioAiMiddleware({
                   language: resolvedLanguage,
                   theme: resolvedTheme,
                   tone: approvedStoryboard?.tone,
-                  apiKey:
-                    body.openaiApiKey ||
-                    (provider === 'openai' ? body.settings?.apiKey : undefined),
-                  baseUrl:
-                    body.openaiBaseUrl ||
-                    (provider === 'openai' ? body.settings?.baseUrl : undefined),
+                  apiKey: effectiveOpenAi.apiKey,
+                  baseUrl: effectiveOpenAi.baseUrl,
                   env,
                   ttsHandler,
                   autoGenerated: true,
@@ -1149,6 +1358,7 @@ export function createStudioAiMiddleware({
               : existingSessionForTts?.language;
 
           const ttsHandler = ttsOverride ?? generateOpenAiSpeech;
+          const ttsOpenAiCreds = resolveEffectiveOpenAiCreds(user, body.apiKey, body.baseUrl);
           const ttsResult = await ttsHandler({
             projectRoot,
             text,
@@ -1159,8 +1369,8 @@ export function createStudioAiMiddleware({
             language: resolvedLanguage,
             targetLabel: body.targetLabel,
             startFrame,
-            apiKey: body.apiKey,
-            baseUrl: body.baseUrl,
+            apiKey: ttsOpenAiCreds.apiKey,
+            baseUrl: ttsOpenAiCreds.baseUrl,
             env,
           });
 
@@ -1356,6 +1566,7 @@ export function createStudioAiMiddleware({
           }
 
           if (!cached) {
+            const sampleOpenAi = resolveEffectiveOpenAiCreds(user, body.apiKey, body.baseUrl);
             if (ttsOverride) {
               const ttsResult = await ttsOverride({
                 projectRoot,
@@ -1364,8 +1575,8 @@ export function createStudioAiMiddleware({
                 language,
                 targetLabel: `voice-sample-${voice}-${langSlug}`,
                 startFrame: 0,
-                apiKey: body.apiKey,
-                baseUrl: body.baseUrl,
+                apiKey: sampleOpenAi.apiKey,
+                baseUrl: sampleOpenAi.baseUrl,
                 env,
               });
               await mkdir(dirname(absPath), { recursive: true });
@@ -1381,8 +1592,8 @@ export function createStudioAiMiddleware({
                 projectRoot,
                 voice,
                 language,
-                apiKey: body.apiKey,
-                baseUrl: body.baseUrl,
+                apiKey: sampleOpenAi.apiKey,
+                baseUrl: sampleOpenAi.baseUrl,
                 env,
               });
             }
@@ -1484,6 +1695,7 @@ export function createStudioAiMiddleware({
 
           if (needsRegen) {
             const ttsHandler = ttsOverride ?? generateOpenAiSpeech;
+            const updateOpenAi = resolveEffectiveOpenAiCreds(user, body.apiKey, body.baseUrl);
             const ttsResult = await ttsHandler({
               projectRoot,
               text,
@@ -1492,8 +1704,8 @@ export function createStudioAiMiddleware({
               language: session.language,
               targetLabel: text.slice(0, 32),
               startFrame,
-              apiKey: body.apiKey,
-              baseUrl: body.baseUrl,
+              apiKey: updateOpenAi.apiKey,
+              baseUrl: updateOpenAi.baseUrl,
               env,
             });
             nextPublicPath = ttsResult.publicPath;
@@ -1829,6 +2041,11 @@ export function createStudioAiMiddleware({
               if (segments.length > 0) {
                 try {
                   const ttsHandler = ttsOverride ?? generateOpenAiSpeech;
+                  const newVidOpenAi = resolveEffectiveOpenAiCreds(
+                    user,
+                    body.openaiApiKey,
+                    body.openaiBaseUrl,
+                  );
                   const synth = await synthesizeAndInjectNarrations({
                     projectRoot,
                     sourceCode: starterSource,
@@ -1837,8 +2054,8 @@ export function createStudioAiMiddleware({
                     voice: narrationVoice,
                     language: selectedLanguage,
                     theme: selectedTheme,
-                    apiKey: body.openaiApiKey,
-                    baseUrl: body.openaiBaseUrl,
+                    apiKey: newVidOpenAi.apiKey,
+                    baseUrl: newVidOpenAi.baseUrl,
                     env,
                     ttsHandler,
                     autoGenerated: true,

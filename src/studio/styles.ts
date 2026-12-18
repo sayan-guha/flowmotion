@@ -2510,6 +2510,26 @@ export const STUDIO_STYLES = `
   display: block;
 }
 
+.fm-admin-managed-note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--fm-border-strong);
+  background: var(--fm-bg-panel);
+  font-size: 11.5px;
+  color: var(--fm-text);
+}
+
+.fm-admin-save-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
 .fm-tl-badge {
   padding: 0 4px;
   border-radius: 2px;

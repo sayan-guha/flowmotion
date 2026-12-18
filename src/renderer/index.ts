@@ -129,6 +129,7 @@ export {
   validateThemeCompliance,
 } from './ai/index.js';
 export type {
+  AdminAiSettingsResponse,
   AiChatMessage,
   AiChatResponseType,
   AiChatStage,
@@ -171,6 +172,7 @@ export type {
   OpenAiTtsModel,
   OpenAiTtsVoice,
   ParsedAiPayload,
+  PersistedAdminAiSettings,
   PersistedChatEntry,
   PersistedNarrationItem,
   PersistedUploadedFile,
@@ -179,6 +181,7 @@ export type {
   ProjectContext,
   ProjectContextFile,
   ProviderStatus,
+  PublicAdminAiSettings,
   SavedAttachmentInfo,
   SaveTimelineRequest,
   SaveTimelineResponse,
@@ -188,6 +191,7 @@ export type {
   ThemeComplianceSummary,
   ThemeEnforcementSpec,
   ThemePrimitiveSpec,
+  UpdateAdminAiSettingsRequest,
   UpdateNarrationRequest,
   UpdateNarrationResponse,
   VideoLanguageOption,

@@ -800,7 +800,11 @@ export function StudioApp({ rootComponent, initialCompositionId }: StudioAppProp
       Number.isFinite(parsedSeconds) && parsedSeconds > 0
         ? Math.min(300 * fps, Math.max(15, Math.round(parsedSeconds * fps)))
         : 120;
-    const openAiCreds = newVideoAutoNarrate ? readStoredOpenAiTtsCreds(authState.user?.id) : {};
+    const canSendClientAiCreds = !authState.authEnabled || authState.user?.role === 'admin';
+    const openAiCreds =
+      newVideoAutoNarrate && canSendClientAiCreds
+        ? readStoredOpenAiTtsCreds(authState.user?.id)
+        : {};
 
     try {
       const res = await fetch('/__flowmotion/api/ai/new-video', {
@@ -2030,6 +2034,7 @@ export function StudioApp({ rootComponent, initialCompositionId }: StudioAppProp
                   wysiwygEnabled={wysiwygEnabled}
                   activeCompositionId={activeComposition?.id}
                   storageNamespace={authState.user?.id}
+                  canManageAiSettings={!authState.authEnabled || authState.user?.role === 'admin'}
                   onToggleWysiwyg={() => setWysiwygEnabled((v) => !v)}
                   onSelectElement={selectSceneElement}
                   onSelectNarration={selectNarrationElement}
@@ -2128,6 +2133,8 @@ export function StudioApp({ rootComponent, initialCompositionId }: StudioAppProp
                 externalPromptRequest={externalPromptRequest}
                 resetSignal={resetConversationSignal}
                 storageNamespace={authState.user?.id}
+                canManageAiSettings={!authState.authEnabled || authState.user?.role === 'admin'}
+                adminManagedAi={authState.authEnabled}
                 activeTasksByComp={activeTasksByComp}
                 onBackgroundTaskStart={handleBackgroundTaskStart}
                 onBackgroundTaskComplete={handleBackgroundTaskComplete}

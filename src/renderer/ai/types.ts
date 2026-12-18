@@ -151,10 +151,51 @@ export interface ProviderStatus {
   defaultBaseUrl?: string;
 }
 
+export interface PersistedAdminAiSettings {
+  provider: AiProviderId;
+  model?: string;
+  baseUrl?: string;
+  temperature?: number | null;
+  apiKeys?: Partial<Record<AiProviderId, string>>;
+  baseUrls?: Partial<Record<AiProviderId, string>>;
+  updatedAt: number;
+  updatedBy?: string;
+}
+
+export interface PublicAdminAiSettings {
+  provider: AiProviderId;
+  model?: string;
+  baseUrl?: string;
+  temperature?: number | null;
+  hasApiKey: boolean;
+  configuredProviders: AiProviderId[];
+  updatedAt?: number;
+  updatedBy?: string;
+}
+
+export interface UpdateAdminAiSettingsRequest {
+  provider: AiProviderId;
+  model?: string;
+  apiKey?: string;
+  clearApiKey?: boolean;
+  baseUrl?: string;
+  temperature?: number | null;
+}
+
+export interface AdminAiSettingsResponse {
+  adminManaged: boolean;
+  canManageAiSettings: boolean;
+  settings: PublicAdminAiSettings | null;
+  providers: ProviderStatus[];
+}
+
 export interface AiStatusResponse {
   providers: ProviderStatus[];
   defaultProvider: AiProviderId;
   projectRoot: string;
+  adminManaged?: boolean;
+  canManageAiSettings?: boolean;
+  adminSettings?: PublicAdminAiSettings | null;
 }
 
 export interface AiModelOption {
