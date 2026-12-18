@@ -112,7 +112,7 @@ export function buildStoryboardSystemPrompt(
     `## Storyboard Design Rules`,
     `- Design crisp, deterministically animatable scenes suitable for Flowmotion React compositions (at 30 fps).`,
     `- Specify clear visual choreography, concise on-screen text, and spoken narration/dialogue (if applicable) for every scene.`,
-    `- Keep scene durations realistic (typically 3 to 6 seconds each).`,
+    `- Keep scene durations realistic (typically 3 to 6 seconds each). Keep \`totalDurationSeconds\` for a single clip at or below 300 seconds.`,
     `- Existing compositions: ${context.compositionFiles.length ? context.compositionFiles.join(', ') : '(none)'}`,
     `- Public assets (available via staticFile): ${context.publicAssets.length ? context.publicAssets.join(', ') : '(none)'}`,
   ];
@@ -130,12 +130,21 @@ export function buildStoryboardSystemPrompt(
   }
 
   if (options?.autoNarrate) {
-    const voiceName = options.narrationVoice?.trim() || 'coral';
-    sections.push(
-      '',
-      `## Auto-Narration Active (Voice: "${voiceName}")`,
-      `- Fill each scene's "narration" field with crisp, natural spoken voiceover or character dialogue ready for OpenAI TTS synthesis.`,
-    );
+    const voiceName = options.narrationVoice?.trim();
+    if (voiceName) {
+      sections.push(
+        '',
+        `## Auto-Narration Active (Voice: "${voiceName}")`,
+        `- Fill each scene's "narration" field with crisp, natural spoken voiceover or character dialogue ready for OpenAI TTS synthesis.`,
+      );
+    } else {
+      sections.push(
+        '',
+        `## Auto-Narration Active (Automatic Voice Selection)`,
+        `- Fill each scene's "narration" field with crisp, natural spoken voiceover or character dialogue ready for OpenAI TTS synthesis.`,
+        `- Flowmotion will automatically pick appropriate OpenAI TTS voices based on the storyboard's tone, speakers/characters, and target language.`,
+      );
+    }
   }
 
   if (options?.existingStoryboard) {
@@ -228,8 +237,18 @@ export function normalizeStoryboard(
           },
         ];
 
-  const sumDuration = normalizedScenes.reduce((acc, sc) => acc + sc.durationSeconds, 0);
-  const totalDurationSeconds = Math.max(1, Number(sumDuration.toFixed(1)));
+  let sumDuration = normalizedScenes.reduce((acc, sc) => acc + sc.durationSeconds, 0);
+  if (sumDuration > 300) {
+    const scale = 300 / sumDuration;
+    for (const sc of normalizedScenes) {
+      sc.durationSeconds = Number(Math.max(0.5, sc.durationSeconds * scale).toFixed(1));
+    }
+    sumDuration = Math.min(
+      300,
+      normalizedScenes.reduce((acc, sc) => acc + sc.durationSeconds, 0),
+    );
+  }
+  const totalDurationSeconds = Math.min(300, Math.max(1, Number(sumDuration.toFixed(1))));
 
   return {
     id:

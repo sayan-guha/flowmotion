@@ -32,6 +32,7 @@ export {
 export {
   FlowmotionProvider,
   SequenceScopeProvider,
+  VideoConfigScopeProvider,
   useCurrentFrame,
   useVideoConfig,
   useTimelineState,
@@ -61,3 +62,36 @@ export type {
 } from './components.js';
 export { Audio } from './audio.js';
 export type { AudioProps, VolumeProp } from './audio.js';
+export {
+  Clip,
+  Freeze,
+  StitchedTimeline,
+  appendCompositionClip,
+  computeClipOutputDuration,
+  computeTimelineSchedule,
+  cutRangeFromTimeline,
+  duplicateClip,
+  insertFreezeFrameAtPlayhead,
+  mapMasterFrameToSourceFrame,
+  normalizeClipBounds,
+  removeClip,
+  reorderClip,
+  setClipAudio,
+  setClipFitMode,
+  setClipSpeed,
+  setClipTransition,
+  splitClipAtMasterFrame,
+  trimClip,
+} from './timeline.js';
+export type {
+  ClipFitMode,
+  ClipProps,
+  ClipTransitionType,
+  FreezeProps,
+  ScheduledTimelineClip,
+  StitchedTimelineProps,
+  TimelineClip,
+  TimelineConfig,
+  TimelineScheduleResult,
+  TimelineTransition,
+} from './timeline.js';

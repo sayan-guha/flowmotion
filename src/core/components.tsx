@@ -68,7 +68,10 @@ export function Sequence({
 
   const relativeFrom = Math.round(from);
   const absoluteFrom = parentSeq.absoluteFrom + relativeFrom;
-  const localParentFrame = timeline.frame - parentSeq.absoluteFrom;
+  const hasOverride = typeof parentSeq.frameOverride === 'number';
+  const localParentFrame = hasOverride
+    ? parentSeq.frameOverride!
+    : timeline.frame - parentSeq.absoluteFrom;
 
   const endFrame = relativeFrom + durationInFrames;
   const isActive = localParentFrame >= relativeFrom && localParentFrame < endFrame;
@@ -111,6 +114,12 @@ export function Sequence({
         absoluteFrom,
         relativeFrom,
         durationInFrames,
+        ...(hasOverride ? { frameOverride: localParentFrame - relativeFrom } : {}),
+        ...(parentSeq.speedMultiplier !== undefined
+          ? { speedMultiplier: parentSeq.speedMultiplier }
+          : {}),
+        ...(parentSeq.clipMuted !== undefined ? { clipMuted: parentSeq.clipMuted } : {}),
+        ...(parentSeq.clipVolume !== undefined ? { clipVolume: parentSeq.clipVolume } : {}),
       }}
     >
       {content}

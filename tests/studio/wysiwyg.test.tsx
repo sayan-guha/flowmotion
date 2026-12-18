@@ -319,27 +319,13 @@ describe('Studio WYSIWYG Scene Elements & Targeted Prompting', () => {
     });
   });
 
-  it('reveals Voice-over selector and voice sample preview player when Auto-generate narration is checked', async () => {
+  it('hides primary Voice-over selector when Auto-generate narration is checked, shows auto-voice note, and caps duration at 300s', async () => {
     const newVideoBodies: Array<Record<string, unknown>> = [];
-    const sampleBodies: Array<Record<string, unknown>> = [];
 
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
-        if (url.endsWith('/__flowmotion/api/ai/tts-sample')) {
-          const parsed = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-          sampleBodies.push(parsed);
-          return new Response(
-            JSON.stringify({
-              voice: parsed.voice,
-              audioUrl: `/__flowmotion/api/ai/tts-sample/${String(parsed.voice)}`,
-              cached: false,
-              sampleText: "Hi! I'm Nova",
-            }),
-            { status: 200 },
-          );
-        }
         if (url.endsWith('/__flowmotion/api/ai/new-video')) {
           const parsed = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
           newVideoBodies.push(parsed);
@@ -367,22 +353,18 @@ describe('Studio WYSIWYG Scene Elements & Targeted Prompting', () => {
     expect(langSelect.value).toBe('English');
     fireEvent.change(langSelect, { target: { value: 'Hindi' } });
 
+    const durInput = within(dialog).getByLabelText(/Duration \(seconds/i) as HTMLInputElement;
+    expect(durInput.max).toBe('300');
+    fireEvent.change(durInput, { target: { value: '500' } });
+
     fireEvent.click(within(dialog).getByLabelText('Auto-generate narration'));
 
-    const voiceSelect = (await within(dialog).findByLabelText('Voice-over')) as HTMLSelectElement;
-    fireEvent.change(voiceSelect, { target: { value: 'nova' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Preview voice sample' }));
+    expect(within(dialog).queryByLabelText('Voice-over')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Preview voice sample' })).toBeNull();
+    expect(
+      within(dialog).getByText(/Appropriate voices will be selected automatically based on the storyboard, speakers, and language/i),
+    ).toBeTruthy();
 
-    await waitFor(() => {
-      expect(sampleBodies.length).toBe(1);
-    });
-    expect(sampleBodies[0]!.voice).toBe('nova');
-    expect(sampleBodies[0]!.language).toBe('Hindi');
-
-    const audioEl = (await within(dialog).findByLabelText('Voice sample player')) as HTMLAudioElement;
-    expect(audioEl.getAttribute('src')).toBe('/__flowmotion/api/ai/tts-sample/nova');
-
-    fireEvent.change(voiceSelect, { target: { value: 'onyx' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start New Video' }));
 
     await waitFor(() => {
@@ -390,7 +372,64 @@ describe('Studio WYSIWYG Scene Elements & Targeted Prompting', () => {
     });
     expect(newVideoBodies[0]!.language).toBe('Hindi');
     expect(newVideoBodies[0]!.autoNarrate).toBe(true);
-    expect(newVideoBodies[0]!.narrationVoice).toBe('onyx');
+    expect(newVideoBodies[0]!.narrationVoice).toBeUndefined();
+    expect(newVideoBodies[0]!.durationInFrames).toBe(9000);
+  });
+
+  it('filters visible Scene Elements and Narration elements using the search input', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/__flowmotion/api/ai/session/MultiScene')) {
+          return new Response(
+            JSON.stringify({
+              compositionId: 'MultiScene',
+              autoNarrate: true,
+              narrations: [
+                {
+                  id: 'nar-search-1',
+                  text: 'Quantum rocket launch briefing',
+                  voice: 'nova',
+                  model: 'gpt-4o-mini-tts',
+                  startFrame: 10,
+                  publicPath: 'narration/rocket.mp3',
+                  audioUrl: '/narration/rocket.mp3',
+                  createdAt: Date.now(),
+                },
+              ],
+              entries: [],
+              uploadedFiles: [],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response('{}', { status: 200 });
+      }),
+    );
+
+    render(<StudioApp rootComponent={WysiwygTestRoot} />);
+
+    const tray = await screen.findByLabelText('Scene Elements WYSIWYG Tray');
+    const trayScope = within(tray);
+    await trayScope.findByRole('button', { name: /TEXT.*Hero Headline/i });
+
+    const searchInput = trayScope.getByLabelText('Search scene elements') as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: 'Greeting' } });
+
+    expect(trayScope.queryByRole('button', { name: /TEXT.*Hero Headline/i })).toBeNull();
+    expect(trayScope.getByRole('button', { name: /SPEECH.*Greeting Bubble/i })).toBeTruthy();
+
+    fireEvent.change(searchInput, { target: { value: 'Quantum' } });
+    expect(trayScope.queryByRole('button', { name: /SPEECH.*Greeting Bubble/i })).toBeNull();
+    expect(trayScope.getByRole('button', { name: /VO.*Quantum rocket launch briefing/i })).toBeTruthy();
+
+    fireEvent.change(searchInput, { target: { value: 'nonexistent-item' } });
+    expect(trayScope.getByText(/No scene elements matching "nonexistent-item"\./)).toBeTruthy();
+
+    fireEvent.click(trayScope.getByRole('button', { name: 'Clear scene elements search' }));
+    expect(searchInput.value).toBe('');
+    expect(trayScope.getByRole('button', { name: /TEXT.*Hero Headline/i })).toBeTruthy();
   });
 
   it('lists narration elements in tray and opens Edit Narration popup to edit text, voice, and start frame', async () => {

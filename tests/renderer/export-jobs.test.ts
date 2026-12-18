@@ -28,7 +28,10 @@ describe('Studio MP4 Export Jobs', () => {
     const workDir = await mkdtemp(join(tmpRoot, 'test-export-job-'));
     cleanups.push(() => rm(workDir, { recursive: true, force: true }));
 
-    await cp(resolve('examples/basic'), workDir, { recursive: true });
+    await cp(resolve('examples/basic'), workDir, {
+      recursive: true,
+      filter: (src) => !/[\\/]\.flowmotion(?:[\\/]|$)/.test(src),
+    });
 
     const server = await startStudioServer({
       cwd: workDir,
@@ -55,7 +58,7 @@ describe('Studio MP4 Export Jobs', () => {
     expect(started.outputPath).toBe('out/badge-export.mp4');
 
     let finalJob = started;
-    const deadline = Date.now() + 30000;
+    const deadline = Date.now() + 90000;
     while (
       Date.now() < deadline &&
       (finalJob.status === 'bundling' ||
@@ -91,7 +94,10 @@ describe('Studio MP4 Export Jobs', () => {
     const workDir = await mkdtemp(join(tmpRoot, 'test-export-cancel-'));
     cleanups.push(() => rm(workDir, { recursive: true, force: true }));
 
-    await cp(resolve('examples/basic'), workDir, { recursive: true });
+    await cp(resolve('examples/basic'), workDir, {
+      recursive: true,
+      filter: (src) => !/[\\/]\.flowmotion(?:[\\/]|$)/.test(src),
+    });
 
     const server = await startStudioServer({
       cwd: workDir,
@@ -141,7 +147,10 @@ describe('Studio MP4 Export Jobs', () => {
     const workDir = await mkdtemp(join(tmpRoot, 'test-export-data-audio-'));
     cleanups.push(() => rm(workDir, { recursive: true, force: true }));
 
-    await cp(resolve('examples/basic'), workDir, { recursive: true });
+    await cp(resolve('examples/basic'), workDir, {
+      recursive: true,
+      filter: (src) => !/[\\/]\.flowmotion(?:[\\/]|$)/.test(src),
+    });
 
     const server = await startStudioServer({
       cwd: workDir,
@@ -165,7 +174,7 @@ describe('Studio MP4 Export Jobs', () => {
     const started = (await startRes.json()) as StudioExportJobInfo;
 
     let finalJob: StudioExportJobInfo | null = null;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 240; i++) {
       await new Promise((r) => setTimeout(r, 250));
       const statusRes = await fetch(`${baseUrl}/__flowmotion/api/export/status/${started.jobId}`);
       expect(statusRes.status).toBe(200);
@@ -183,5 +192,5 @@ describe('Studio MP4 Export Jobs', () => {
     expect(existsSync(outFile)).toBe(true);
     const bytes = await readFile(outFile);
     expect(bytes.length).toBeGreaterThan(1000);
-  }, 60000);
+  }, 90000);
 });

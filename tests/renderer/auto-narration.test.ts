@@ -419,4 +419,73 @@ export function ChatVideo() {
     });
     expect(badRes.status).toBe(400);
   }, 30000);
+
+  it('auto-selects distinct voices based on storyboard/language when narrationVoice is omitted and caps single clip duration at 300s', async () => {
+    const tmpRoot = resolve('.flowmotion');
+    await mkdir(tmpRoot, { recursive: true });
+    const workDir = await mkdtemp(join(tmpRoot, 'test-auto-voice-and-cap-'));
+    cleanups.push(() => rm(workDir, { recursive: true, force: true }));
+
+    await cp(resolve('examples/basic'), workDir, {
+      recursive: true,
+      filter: (src) => !/[\\/]\.flowmotion(?:[\\/]|$)/.test(src),
+    });
+
+    const ttsCalls: Array<{ text: string; voice?: string; language?: string }> = [];
+    let counter = 0;
+
+    const server = await startStudioServer({
+      cwd: workDir,
+      entryPoint: join(workDir, 'src', 'index.tsx'),
+      port: 0,
+      aiTtsOverride: async ({ projectRoot, text, voice, language }) => {
+        ttsCalls.push({ text, voice, language });
+        counter++;
+        const dir = join(projectRoot, 'public', 'narration');
+        await mkdir(dir, { recursive: true });
+        const absPath = join(dir, `auto-picked-${counter}.mp3`);
+        await writeFile(absPath, Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00]));
+        return {
+          absPath,
+          publicPath: `narration/auto-picked-${counter}.mp3`,
+          audioUrl: `/narration/auto-picked-${counter}.mp3`,
+          voice: voice ?? 'coral',
+          model: 'gpt-4o-mini-tts',
+          durationSeconds: 1.5,
+        };
+      },
+    });
+    cleanups.push(server.close);
+
+    const baseUrl = server.url.replace(/\/$/, '');
+
+    // Request > 300s (15000 frames @ 30fps) with autoNarrate and NO narrationVoice
+    const res = await fetch(`${baseUrl}/__flowmotion/api/ai/new-video`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        compositionId: 'AutoVoiceTalk',
+        theme: 'conversation',
+        language: 'Spanish',
+        fps: 30,
+        durationInFrames: 15000,
+        autoNarrate: true,
+      }),
+    });
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      compositionId: string;
+      durationInFrames: number;
+      narrations?: Array<{ voice: string; label?: string }>;
+    };
+
+    // Single clip max duration clamped to 300s * 30fps = 9000 frames
+    expect(json.durationInFrames).toBe(9000);
+    expect(json.narrations?.length).toBeGreaterThanOrEqual(2);
+    expect(ttsCalls.length).toBeGreaterThanOrEqual(2);
+    expect(ttsCalls[0]!.voice).toBeTruthy();
+    expect(ttsCalls[1]!.voice).toBeTruthy();
+    // Multi-speaker conversation picks distinct voices automatically
+    expect(ttsCalls[0]!.voice).not.toBe(ttsCalls[1]!.voice);
+  });
 });

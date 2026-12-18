@@ -55,6 +55,7 @@ export function buildFlowmotionSystemPrompt(
     `5. Only write files under "src/" or "public/".`,
     `6. If the user attaches images (saved under "public/uploads/...") or text/PDF documents, use them as visual/content guides for layout, copy, pacing, and styling, and embed relevant uploaded images with \`<Img src={staticFile('uploads/<filename>')} />\`.`,
     `7. For rich WYSIWYG editing in Studio, annotate key visual elements with \`data-fm-element="<descriptive name>"\` and \`data-fm-type="background|text|speech-bubble|character|image|object"\`.`,
+    `8. Maximum duration for any single generated composition is 300 seconds (\`durationInFrames <= fps * 300\`, e.g., max 9000 frames at 30 fps). Never generate a single composition longer than 300 seconds.`,
     '',
     `## Current Project Context`,
     `Project root: ${context.projectRoot}`,
@@ -95,17 +96,31 @@ export function buildFlowmotionSystemPrompt(
   }
 
   if (options?.autoNarrate) {
-    const voiceName = options.narrationVoice?.trim() || 'coral';
-    sections.push(
-      '',
-      `## AUTO-NARRATION ENABLED (Voice: "${voiceName}")`,
-      `This video has Auto-Generate Narration enabled! For any narrative voiceover or character dialogue text in your composition:`,
-      `- Include an optional top-level "narrations" array in your JSON output:`,
-      `  "narrations": [ { "text": "Spoken dialogue or narrative line", "startFrame": 0, "label": "Speaker or Scene" } ]`,
-      `- Include ONLY spoken narrative voiceover or dialogue lines (exclude decorative badges, technical metadata, metrics, or timestamps).`,
-      `- Align each startFrame with when that line or scene begins.`,
-      `- Do NOT hand-write fake .mp3 <Audio> tags; Flowmotion will automatically synthesize OpenAI TTS audio in voice "${voiceName}" and inject the <Audio> tracks.`,
-    );
+    const voiceName = options.narrationVoice?.trim();
+    if (voiceName) {
+      sections.push(
+        '',
+        `## AUTO-NARRATION ENABLED (Voice: "${voiceName}")`,
+        `This video has Auto-Generate Narration enabled! For any narrative voiceover or character dialogue text in your composition:`,
+        `- Include an optional top-level "narrations" array in your JSON output:`,
+        `  "narrations": [ { "text": "Spoken dialogue or narrative line", "startFrame": 0, "label": "Speaker or Scene" } ]`,
+        `- Include ONLY spoken narrative voiceover or dialogue lines (exclude decorative badges, technical metadata, metrics, or timestamps).`,
+        `- Align each startFrame with when that line or scene begins.`,
+        `- Do NOT hand-write fake .mp3 <Audio> tags; Flowmotion will automatically synthesize OpenAI TTS audio in voice "${voiceName}" and inject the <Audio> tracks.`,
+      );
+    } else {
+      sections.push(
+        '',
+        `## AUTO-NARRATION ENABLED (Automatic Voice Selection)`,
+        `This video has Auto-Generate Narration enabled! For any narrative voiceover or character dialogue text in your composition:`,
+        `- Include an optional top-level "narrations" array in your JSON output:`,
+        `  "narrations": [ { "text": "Spoken dialogue or narrative line", "startFrame": 0, "label": "Speaker or Scene", "voice": "coral" } ]`,
+        `- Pick an appropriate OpenAI TTS "voice" (from: coral, ash, nova, onyx, sage, alloy, echo, shimmer, ballad, fable, verse) matching the storyboard tone, speaker persona (give distinct speakers different voices!), and target language.`,
+        `- Include ONLY spoken narrative voiceover or dialogue lines (exclude decorative badges, technical metadata, metrics, or timestamps).`,
+        `- Align each startFrame with when that line or scene begins.`,
+        `- Do NOT hand-write fake .mp3 <Audio> tags; Flowmotion will synthesize the OpenAI TTS audio automatically and inject the <Audio> tracks.`,
+      );
+    }
   }
 
   sections.push(
@@ -122,7 +137,9 @@ export function buildFlowmotionSystemPrompt(
   );
   if (options?.autoNarrate) {
     sections.push(
-      `  ,"narrations": [{ "text": "Optional spoken line", "startFrame": 0, "label": "Speaker" }]`,
+      options.narrationVoice?.trim()
+        ? `  ,"narrations": [{ "text": "Optional spoken line", "startFrame": 0, "label": "Speaker" }]`
+        : `  ,"narrations": [{ "text": "Optional spoken line", "startFrame": 0, "label": "Speaker", "voice": "coral" }]`,
     );
   }
   sections.push(`}`);
@@ -210,9 +227,16 @@ export function parseAiResponse(rawText: string): ParsedAiPayload {
             typeof rec.label === 'string' && rec.label.trim().length > 0
               ? rec.label.trim()
               : undefined;
-          return { text: rec.text.trim(), startFrame, label };
+          const voice =
+            typeof rec.voice === 'string' && rec.voice.trim().length > 0
+              ? rec.voice.trim().toLowerCase()
+              : undefined;
+          return { text: rec.text.trim(), startFrame, label, ...(voice ? { voice } : {}) };
         })
-        .filter((x): x is { text: string; startFrame: number; label: string | undefined } => x !== null)
+        .filter(
+          (x): x is { text: string; startFrame: number; label: string | undefined; voice?: string } =>
+            x !== null,
+        )
     : undefined;
 
   return {

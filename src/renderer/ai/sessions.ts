@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
+import type { TimelineConfig } from '../../core/timeline.js';
 import type {
   NewVideoThemeId,
   PersistedChatEntry,
@@ -282,6 +283,7 @@ export class StudioSessionStore {
       durationInFrames: number;
       autoNarrate: boolean;
       narrationVoice: string;
+      timelineConfig: TimelineConfig;
       createdAt: number;
       updatedAt: number;
     }>,
@@ -302,6 +304,7 @@ export class StudioSessionStore {
       autoNarrate: meta.autoNarrate !== undefined ? meta.autoNarrate : existing.autoNarrate,
       narrationVoice:
         meta.narrationVoice !== undefined ? meta.narrationVoice : existing.narrationVoice,
+      timelineConfig: meta.timelineConfig ?? existing.timelineConfig,
       narrations: Array.isArray(existing.narrations) ? existing.narrations : [],
       createdAt: meta.createdAt ?? existing.createdAt,
       updatedAt: meta.updatedAt ?? now,

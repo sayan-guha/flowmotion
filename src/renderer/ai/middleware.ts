@@ -45,12 +45,15 @@ import {
   inferThemeFromSource,
   validateThemeCompliance,
 } from './theme-specs.js';
+import { extractTimelineConfigFromTsx, saveTimelineToWorkspace } from './timeline.js';
 import {
+  OPENAI_TTS_VOICES,
   extractNarrativeSegmentsFromTsx,
   generateOpenAiSpeech,
   generateOpenAiVoiceSample,
   getVoiceSampleText,
   injectNarrationAudioIntoSource,
+  pickAutoNarrationVoice,
   removeNarrationFromSource,
   resolveVoiceSamplePath,
   updateNarrationInSource,
@@ -78,12 +81,16 @@ import type {
   NewVideoThemeId,
   PersistedChatEntry,
   PersistedNarrationItem,
+  SaveTimelineRequest,
+  SaveTimelineResponse,
   ThemeComplianceSummary,
   UpdateNarrationRequest,
   UpdateNarrationResponse,
 } from './types.js';
 import {
+  MAX_SINGLE_CLIP_DURATION_SECONDS,
   SnapshotAccessError,
+  clampSingleClipDurationInRootSource,
   deleteCompositionFromWorkspace,
   resetWorkspaceForNewVideo,
   scanProjectContext,
@@ -119,10 +126,12 @@ export type ConnectMiddleware = (
 async function synthesizeAndInjectNarrations(options: {
   projectRoot: string;
   sourceCode: string;
-  segments: ReadonlyArray<{ text: string; startFrame?: number; label?: string }>;
+  segments: ReadonlyArray<{ text: string; startFrame?: number; label?: string; voice?: string }>;
   fps?: number;
   voice?: string;
   language?: string;
+  theme?: NewVideoThemeId;
+  tone?: string;
   apiKey?: string;
   baseUrl?: string;
   env: Record<string, string | undefined>;
@@ -136,8 +145,11 @@ async function synthesizeAndInjectNarrations(options: {
 }> {
   const fps = Math.max(1, options.fps ?? 30);
   const gapFrames = Math.max(4, Math.round(fps * DEFAULT_NARRATION_GAP_SECONDS));
-  const voice = options.voice?.trim() || 'coral';
+  const rawExplicitVoice = options.voice?.trim();
+  const explicitVoice =
+    rawExplicitVoice && rawExplicitVoice.toLowerCase() !== 'auto' ? rawExplicitVoice : undefined;
   const writtenAudioPaths: string[] = [];
+  const speakerIndices = new Map<string, number>();
 
   const sortedSegments = options.segments
     .map((seg, idx) => ({
@@ -169,6 +181,25 @@ async function synthesizeAndInjectNarrations(options: {
     const startFrame = i === 0 ? requestedStart : Math.max(requestedStart, minNextStartFrame);
     const label = entry.seg.label?.trim() || trimmed.slice(0, 32);
     const narrationId = `nar-${randomUUID().slice(0, 8)}`;
+    const segVoiceCandidate = entry.seg.voice?.trim().toLowerCase();
+    const validSegVoice = OPENAI_TTS_VOICES.find((v) => v === segVoiceCandidate);
+    const speakerKey = entry.seg.label?.trim().toLowerCase() || `seg-${i}`;
+    let speakerIndex = speakerIndices.get(speakerKey);
+    if (speakerIndex === undefined) {
+      speakerIndex = speakerIndices.size;
+      speakerIndices.set(speakerKey, speakerIndex);
+    }
+    const voice =
+      explicitVoice ??
+      validSegVoice ??
+      pickAutoNarrationVoice({
+        language: options.language,
+        theme: options.theme,
+        tone: options.tone,
+        label: entry.seg.label,
+        text: trimmed,
+        speakerIndex,
+      });
 
     const ttsResult = await options.ttsHandler({
       projectRoot: options.projectRoot,
@@ -405,6 +436,19 @@ export function createStudioAiMiddleware({
             return;
           }
           const session = await sessionStore.getSession(compId);
+          if (!session.timelineConfig && compId !== 'default') {
+            const ownedIds =
+              authEnabled && authStore && user
+                ? authStore.listOwnedCompositionIds(user.id)
+                : undefined;
+            const ctx = await scanProjectContext(projectRoot, compId, ownedIds);
+            const parsedTimeline = ctx.activeCompositionFile
+              ? extractTimelineConfigFromTsx(ctx.activeCompositionFile.content)
+              : null;
+            if (parsedTimeline) {
+              session.timelineConfig = parsedTimeline;
+            }
+          }
           sendJson(res, 200, session);
           return;
         }
@@ -550,7 +594,7 @@ export function createStudioAiMiddleware({
           }
 
           const autoNarrateActive = Boolean(existingSession?.autoNarrate);
-          const activeNarrationVoice = existingSession?.narrationVoice || 'coral';
+          const activeNarrationVoice = existingSession?.narrationVoice?.trim() || undefined;
           const systemPrompt = buildFlowmotionSystemPrompt(context, {
             autoNarrate: autoNarrateActive,
             narrationVoice: activeNarrationVoice,
@@ -863,6 +907,8 @@ export function createStudioAiMiddleware({
                   fps: existingSession?.fps ?? 30,
                   voice: activeNarrationVoice,
                   language: resolvedLanguage,
+                  theme: resolvedTheme,
+                  tone: approvedStoryboard?.tone,
                   apiKey:
                     body.openaiApiKey ||
                     (provider === 'openai' ? body.settings?.apiKey : undefined),
@@ -878,6 +924,9 @@ export function createStudioAiMiddleware({
                 extraAudioPaths.push(...synth.writtenAudioPaths);
 
                 if (synth.requiredTotalFrames > 0) {
+                  const chatFps = Math.max(1, existingSession?.fps ?? 30);
+                  const maxSingleFrames = Math.round(chatFps * MAX_SINGLE_CLIP_DURATION_SECONDS);
+                  const boundedRequiredFrames = Math.min(maxSingleFrames, synth.requiredTotalFrames);
                   const rootEdit = parsed.files.find(
                     (f) => f.path.replace(/\\/g, '/') === 'src/Root.tsx',
                   );
@@ -891,7 +940,7 @@ export function createStudioAiMiddleware({
                     const durRes = updateCompositionDurationInRootSource(
                       rootSource,
                       targetCompId,
-                      synth.requiredTotalFrames,
+                      boundedRequiredFrames,
                     );
                     if (durRes.updated) {
                       updatedDurationInFrames = durRes.durationInFrames;
@@ -936,6 +985,24 @@ export function createStudioAiMiddleware({
                     error: `Cannot modify composition "${targetCompId}": owned by another user.`,
                   });
                   return;
+                }
+              }
+            }
+            if (targetCompId && targetCompId !== 'default') {
+              const rootEdit = parsed.files.find(
+                (f) => f.path.replace(/\\/g, '/') === 'src/Root.tsx',
+              );
+              if (rootEdit) {
+                const clampedRoot = clampSingleClipDurationInRootSource(
+                  rootEdit.content,
+                  targetCompId,
+                  MAX_SINGLE_CLIP_DURATION_SECONDS,
+                );
+                if (clampedRoot.clamped) {
+                  rootEdit.content = clampedRoot.content;
+                  if (clampedRoot.durationInFrames !== undefined) {
+                    updatedDurationInFrames = clampedRoot.durationInFrames;
+                  }
                 }
               }
             }
@@ -1712,7 +1779,13 @@ export function createStudioAiMiddleware({
           const selectedTheme: NewVideoThemeId = body.theme ?? 'blank';
           const strictTheme = body.strictTheme ?? selectedTheme !== 'blank';
           const autoNarrate = body.autoNarrate === true;
-          const narrationVoice = autoNarrate ? body.narrationVoice?.trim() || 'coral' : undefined;
+          const narrationVoice = autoNarrate ? body.narrationVoice?.trim() || undefined : undefined;
+          const fpsVal = Math.max(1, Math.min(120, Math.round(body.fps ?? 30)));
+          const maxSingleFrames = Math.round(fpsVal * MAX_SINGLE_CLIP_DURATION_SECONDS);
+          const requestedDuration = Math.max(
+            1,
+            Math.min(maxSingleFrames, Math.round(body.durationInFrames ?? 120)),
+          );
           if (authEnabled && authStore && user) {
             for (const clearedId of result.clearedCompositionIds) {
               authStore.removeVideoOwnership(clearedId);
@@ -1734,8 +1807,8 @@ export function createStudioAiMiddleware({
             language: selectedLanguage,
             width: body.width ?? 1280,
             height: body.height ?? 720,
-            fps: body.fps ?? 30,
-            durationInFrames: body.durationInFrames ?? 120,
+            fps: fpsVal,
+            durationInFrames: requestedDuration,
             autoNarrate,
             narrationVoice,
             createdAt: now,
@@ -1744,7 +1817,7 @@ export function createStudioAiMiddleware({
 
           let createdNarrations: PersistedNarrationItem[] | undefined;
           let narrationWarning: string | undefined;
-          let finalDurationInFrames = body.durationInFrames ?? 120;
+          let finalDurationInFrames = requestedDuration;
           const changedAbsPaths = [...result.changedAbsPaths];
 
           if (autoNarrate) {
@@ -1752,7 +1825,7 @@ export function createStudioAiMiddleware({
             const starterAbs = resolve(projectRoot, starterRel);
             if (existsSync(starterAbs)) {
               const starterSource = await readFile(starterAbs, 'utf8');
-              const segments = extractNarrativeSegmentsFromTsx(starterSource, body.fps ?? 30);
+              const segments = extractNarrativeSegmentsFromTsx(starterSource, fpsVal);
               if (segments.length > 0) {
                 try {
                   const ttsHandler = ttsOverride ?? generateOpenAiSpeech;
@@ -1760,9 +1833,10 @@ export function createStudioAiMiddleware({
                     projectRoot,
                     sourceCode: starterSource,
                     segments,
-                    fps: body.fps ?? 30,
+                    fps: fpsVal,
                     voice: narrationVoice,
                     language: selectedLanguage,
+                    theme: selectedTheme,
                     apiKey: body.openaiApiKey,
                     baseUrl: body.openaiBaseUrl,
                     env,
@@ -1774,14 +1848,15 @@ export function createStudioAiMiddleware({
                   createdNarrations = synth.narrations;
                   changedAbsPaths.push(...synth.writtenAudioPaths);
 
-                  if (synth.requiredTotalFrames > finalDurationInFrames) {
+                  const boundedRequiredFrames = Math.min(maxSingleFrames, synth.requiredTotalFrames);
+                  if (boundedRequiredFrames > finalDurationInFrames) {
                     const rootAbs = resolve(projectRoot, 'src', 'Root.tsx');
                     if (existsSync(rootAbs)) {
                       const rootContent = await readFile(rootAbs, 'utf8');
                       const durRes = updateCompositionDurationInRootSource(
                         rootContent,
                         result.compositionId,
-                        synth.requiredTotalFrames,
+                        boundedRequiredFrames,
                       );
                       if (durRes.updated) {
                         await writeFile(rootAbs, durRes.content, 'utf8');
@@ -1856,6 +1931,78 @@ export function createStudioAiMiddleware({
             updatedRootFile: result.updatedRootFile,
             removedFiles: result.removedFiles,
             snapshotId: result.snapshotId,
+          };
+          sendJson(res, 200, response);
+          return;
+        }
+
+        if (req.method === 'POST' && subRoute === '/save-timeline') {
+          const body = await readJsonBody<Partial<SaveTimelineRequest>>(req);
+          if (!body.config || !Array.isArray(body.config.clips) || body.config.clips.length === 0) {
+            sendJson(res, 400, { error: 'Timeline config with at least one clip is required.' });
+            return;
+          }
+
+          if (authEnabled && authStore && user) {
+            for (const clip of body.config.clips) {
+              if (!clip.compositionId || !assertCompositionAccess(res, clip.compositionId, user)) {
+                return;
+              }
+            }
+            if (body.overwrite && body.targetCompositionId) {
+              if (!assertCompositionAccess(res, body.targetCompositionId, user)) {
+                return;
+              }
+            }
+          }
+
+          const saved = await saveTimelineToWorkspace({
+            projectRoot,
+            targetCompositionId: body.targetCompositionId,
+            overwrite: body.overwrite,
+            config: body.config,
+            ownerUserId: user?.id,
+            snapshotStore,
+          });
+
+          const now = Date.now();
+          await sessionStore.upsertVideoMeta(saved.compositionId, {
+            width: saved.width,
+            height: saved.height,
+            fps: saved.fps,
+            durationInFrames: saved.durationInFrames,
+            timelineConfig: saved.config,
+            updatedAt: now,
+          });
+
+          if (authEnabled && authStore && user) {
+            authStore.assignVideoOwner(saved.compositionId, user.id);
+            authStore.recordAudit({
+              actorUserId: user.id,
+              actorUsername: user.username,
+              action: body.overwrite ? 'video.edit_timeline' : 'video.create',
+              targetType: 'composition',
+              targetId: saved.compositionId,
+              details: {
+                clipCount: saved.config.clips.length,
+                durationInFrames: saved.durationInFrames,
+              },
+            });
+          }
+
+          if (saved.changedAbsPaths.length > 0) {
+            await onFilesChanged?.(saved.changedAbsPaths);
+          }
+
+          const response: SaveTimelineResponse = {
+            compositionId: saved.compositionId,
+            updatedFiles: saved.updatedFiles,
+            durationInFrames: saved.durationInFrames,
+            width: saved.width,
+            height: saved.height,
+            fps: saved.fps,
+            snapshotId: saved.snapshotId,
+            config: saved.config,
           };
           sendJson(res, 200, response);
           return;

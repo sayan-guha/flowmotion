@@ -41,6 +41,12 @@ export interface PlayerProps<TProps extends Record<string, unknown> = Record<str
   zoom?: 'fit' | number;
   onFrameUpdate?: (frame: number) => void;
   onPlayStateChange?: (playing: boolean) => void;
+  markIn?: number | null;
+  markOut?: number | null;
+  onMarkIn?: (frame: number) => void;
+  onMarkOut?: (frame: number) => void;
+  onClearMarkers?: () => void;
+  onSplitAtFrame?: (frame: number) => void;
   stageRef?: RefObject<HTMLDivElement | null>;
   stageOverlay?: ReactNode;
   style?: CSSProperties;
@@ -89,6 +95,12 @@ export const Player = forwardRef<PlayerRef, PlayerProps<any>>(function Player(
     zoom = 'fit',
     onFrameUpdate,
     onPlayStateChange,
+    markIn = null,
+    markOut = null,
+    onMarkIn,
+    onMarkOut,
+    onClearMarkers,
+    onSplitAtFrame,
     stageRef,
     stageOverlay,
     style,
@@ -102,6 +114,10 @@ export const Player = forwardRef<PlayerRef, PlayerProps<any>>(function Player(
   const [playbackRate, setPlaybackRate] = useState<number>(initialPlaybackRate);
   const [muted, setMuted] = useState<boolean>(false);
   const [volume, setVolumeState] = useState<number>(1);
+  const [jumpDraft, setJumpDraft] = useState<string>(() =>
+    String(clampFrame(initialFrame, durationInFrames)),
+  );
+  const [editingJump, setEditingJump] = useState<boolean>(false);
 
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
@@ -129,7 +145,10 @@ export const Player = forwardRef<PlayerRef, PlayerProps<any>>(function Player(
 
   useEffect(() => {
     onFrameUpdate?.(frame);
-  }, [frame, onFrameUpdate]);
+    if (!editingJump) {
+      setJumpDraft(String(frame));
+    }
+  }, [frame, onFrameUpdate, editingJump]);
 
   useEffect(() => {
     onPlayStateChange?.(playing);
@@ -293,8 +312,45 @@ export const Player = forwardRef<PlayerRef, PlayerProps<any>>(function Player(
       e.preventDefault();
       pause();
       seekTo(durationInFrames - 1);
+    } else if (e.code === 'KeyI' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      onMarkIn?.(frame);
+    } else if (e.code === 'KeyO' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      onMarkOut?.(frame);
+    } else if (e.code === 'KeyX' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      onClearMarkers?.();
+    } else if (e.code === 'KeyS' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      onSplitAtFrame?.(frame);
     }
   };
+
+  const commitJumpFrame = () => {
+    setEditingJump(false);
+    const parsed = Number(jumpDraft.trim());
+    if (Number.isFinite(parsed)) {
+      pause();
+      seekTo(parsed);
+    } else {
+      setJumpDraft(String(frame));
+    }
+  };
+
+  const maxFrameIdx = Math.max(1, durationInFrames - 1);
+  const hasIn = typeof markIn === 'number' && Number.isFinite(markIn);
+  const hasOut = typeof markOut === 'number' && Number.isFinite(markOut);
+  const clampedIn = hasIn ? clampFrame(markIn!, durationInFrames) : null;
+  const clampedOut = hasOut ? clampFrame(markOut!, durationInFrames) : null;
+  const rangeLeftPct =
+    clampedIn !== null && clampedOut !== null
+      ? (Math.min(clampedIn, clampedOut) / maxFrameIdx) * 100
+      : null;
+  const rangeRightPct =
+    clampedIn !== null && clampedOut !== null
+      ? (Math.max(clampedIn, clampedOut) / maxFrameIdx) * 100
+      : null;
 
   return (
     <div
@@ -421,6 +477,18 @@ export const Player = forwardRef<PlayerRef, PlayerProps<any>>(function Player(
             type="button"
             onClick={() => {
               pause();
+              seekTo(frame - 10);
+            }}
+            title="Step back 10 frames (Shift+Left)"
+            style={iconButtonStyle}
+          >
+            -10f
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              pause();
               seekTo(frame - 1);
             }}
             title="Previous frame (Left Arrow)"
@@ -441,20 +509,92 @@ export const Player = forwardRef<PlayerRef, PlayerProps<any>>(function Player(
             +1f
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              pause();
+              seekTo(frame + 10);
+            }}
+            title="Step forward 10 frames (Shift+Right)"
+            style={iconButtonStyle}
+          >
+            +10f
+          </button>
+
+          <div
+            style={{
+              position: 'relative',
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              height: 18,
+            }}
+          >
+            {rangeLeftPct !== null && rangeRightPct !== null && (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: `${rangeLeftPct}%`,
+                  width: `${Math.max(0.5, rangeRightPct - rangeLeftPct)}%`,
+                  height: 6,
+                  backgroundColor: 'rgba(212, 155, 61, 0.35)',
+                  borderLeft: '2px solid #d49b3d',
+                  borderRight: '2px solid #d49b3d',
+                  borderRadius: 2,
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
+            <input
+              type="range"
+              aria-label="Timeline scrubber"
+              min={0}
+              max={Math.max(0, durationInFrames - 1)}
+              value={frame}
+              onChange={(e) => {
+                pause();
+                seekTo(Number(e.target.value));
+              }}
+              style={{
+                width: '100%',
+                accentColor: '#e05638',
+                cursor: 'pointer',
+                height: 4,
+                position: 'relative',
+                zIndex: 1,
+              }}
+            />
+          </div>
+
           <input
-            type="range"
+            type="number"
+            aria-label="Jump to frame"
+            title="Jump to frame number"
             min={0}
             max={Math.max(0, durationInFrames - 1)}
-            value={frame}
+            value={jumpDraft}
+            onFocus={() => setEditingJump(true)}
             onChange={(e) => {
-              pause();
-              seekTo(Number(e.target.value));
+              setEditingJump(true);
+              setJumpDraft(e.target.value);
             }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitJumpFrame();
+                e.currentTarget.blur();
+              } else if (e.key === 'Escape') {
+                setEditingJump(false);
+                setJumpDraft(String(frame));
+                e.currentTarget.blur();
+              }
+            }}
+            onBlur={commitJumpFrame}
             style={{
-              flex: 1,
-              accentColor: '#e05638',
-              cursor: 'pointer',
-              height: 4,
+              ...selectStyle,
+              width: 58,
+              textAlign: 'right',
             }}
           />
 

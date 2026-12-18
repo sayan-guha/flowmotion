@@ -15,6 +15,9 @@ import type {
 const ALLOWED_TOP_DIRS = new Set(['src', 'public']);
 const BLOCKED_SEGMENTS = new Set(['node_modules', '.git', 'dist', 'package.json', 'package-lock.json']);
 
+/** Maximum allowed duration (in seconds) for a single generated composition. */
+export const MAX_SINGLE_CLIP_DURATION_SECONDS = 300;
+
 /**
  * Validates that a generated file path is safely scoped inside `src/` or `public/`
  * of `projectRoot` with no path traversal.
@@ -769,6 +772,80 @@ export function insertCompositionIntoRootSource(
 }
 
 /**
+ * Clamps a single `<Composition id="..." durationInFrames={N} />` inside `src/Root.tsx`
+ * so its duration does not exceed `maxDurationSeconds * fps` (default 300s).
+ */
+export function clampSingleClipDurationInRootSource(
+  rootSource: string,
+  compositionId: string,
+  maxDurationSeconds = MAX_SINGLE_CLIP_DURATION_SECONDS,
+): { content: string; clamped: boolean; durationInFrames?: number } {
+  const escapedId = escapeRegExp(compositionId);
+  const idCheckRe = new RegExp(
+    `\\bid\\s*=\\s*(?:["']${escapedId}["']|\\{\\s*["']${escapedId}["']\\s*\\})`,
+  );
+  const compRe = /<Composition\b/g;
+  let m: RegExpExecArray | null;
+
+  while ((m = compRe.exec(rootSource)) !== null) {
+    let i = m.index + m[0].length;
+    let braceDepth = 0;
+    let quote: string | null = null;
+    let closeIdx = -1;
+    while (i < rootSource.length) {
+      const ch = rootSource[i]!;
+      if (quote) {
+        if (ch === '\\') {
+          i += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        i++;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') {
+        quote = ch;
+        i++;
+        continue;
+      }
+      if (ch === '{') braceDepth++;
+      else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+      else if (braceDepth === 0 && ch === '>') {
+        closeIdx = i;
+        break;
+      }
+      i++;
+    }
+    if (closeIdx === -1) continue;
+
+    const tagText = rootSource.slice(m.index, closeIdx + 1);
+    if (!idCheckRe.test(tagText)) continue;
+
+    const fpsMatch = tagText.match(/\bfps\s*=\s*(?:\{\s*(\d+)\s*\}|(\d+))/);
+    const fps = Math.max(1, Number(fpsMatch?.[1] ?? fpsMatch?.[2] ?? 30));
+    const maxFrames = Math.max(1, Math.round(fps * maxDurationSeconds));
+
+    const durMatch = tagText.match(/(\bdurationInFrames\s*=\s*)(\{\s*(\d+)\s*\}|(\d+))/);
+    if (!durMatch) {
+      return { content: rootSource, clamped: false };
+    }
+    const existingDur = Number(durMatch[3] ?? durMatch[4]);
+    if (!Number.isFinite(existingDur) || existingDur <= maxFrames) {
+      return { content: rootSource, clamped: false, durationInFrames: existingDur };
+    }
+
+    const updatedTag = `${tagText.slice(0, durMatch.index!)}${durMatch[1]}{${maxFrames}}${tagText.slice(durMatch.index! + durMatch[0].length)}`;
+    return {
+      content: `${rootSource.slice(0, m.index)}${updatedTag}${rootSource.slice(closeIdx + 1)}`,
+      clamped: true,
+      durationInFrames: maxFrames,
+    };
+  }
+
+  return { content: rootSource, clamped: false };
+}
+
+/**
  * Creates a new starter composition in `src/compositions/` and registers it in `src/Root.tsx`
  * (keeping previous videos intact unless `clearExisting: true` is passed), with snapshot Undo.
  */
@@ -791,7 +868,8 @@ export async function resetWorkspaceForNewVideo(options: {
   const width = clampInt(options.width, 1280, 160, 4096);
   const height = clampInt(options.height, 720, 160, 4096);
   const fps = clampInt(options.fps, 30, 1, 120);
-  const durationInFrames = clampInt(options.durationInFrames, 120, 1, 36000);
+  const maxDurationFrames = Math.max(1, Math.round(fps * MAX_SINGLE_CLIP_DURATION_SECONDS));
+  const durationInFrames = clampInt(options.durationInFrames, 120, 1, maxDurationFrames);
 
   const existingCompFiles = await listFilesRecursive(join(rootAbs, 'src', 'compositions'), rootAbs);
   const hasRootTs = existsSync(join(rootAbs, 'src', 'Root.ts'));

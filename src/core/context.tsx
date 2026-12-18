@@ -79,7 +79,22 @@ export function SequenceScopeProvider({
 }
 
 /**
- * Returns the current frame number relative to the nearest parent <Sequence> (or 0-based global frame).
+ * Overrides `useVideoConfig()` for descendant elements (used by `<Clip>` to preserve
+ * each child composition's native dimensions and FPS).
+ */
+export function VideoConfigScopeProvider({
+  value,
+  children,
+}: {
+  value: VideoConfig;
+  children: ReactNode;
+}) {
+  return <VideoConfigContext.Provider value={value}>{children}</VideoConfigContext.Provider>;
+}
+
+/**
+ * Returns the current frame number relative to the nearest parent <Sequence>, <Clip>, <Freeze>,
+ * or 0-based global frame.
  */
 export function useCurrentFrame(): number {
   const timeline = useContext(TimelineContext);
@@ -87,6 +102,9 @@ export function useCurrentFrame(): number {
     throw new Error('useCurrentFrame must be used inside a Flowmotion <Composition>, <Player>, or render context.');
   }
   const sequence = useContext(SequenceContext);
+  if (sequence && typeof sequence.frameOverride === 'number') {
+    return sequence.frameOverride;
+  }
   const offset = sequence ? sequence.absoluteFrom : 0;
   return timeline.frame - offset;
 }

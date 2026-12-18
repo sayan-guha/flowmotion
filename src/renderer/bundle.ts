@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer as createNetServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
@@ -24,6 +26,29 @@ export interface BundleResult {
   entryPoint: string;
   publicDir: string | null;
   cleanup: () => Promise<void>;
+}
+
+function allocateEphemeralPort(host: string): Promise<number> {
+  return new Promise((resolvePort, rejectPort) => {
+    const probe = createNetServer();
+    probe.unref();
+    probe.on('error', rejectPort);
+    probe.listen(0, host, () => {
+      const addr = probe.address() as AddressInfo | null;
+      const freePort = addr?.port;
+      probe.close((closeErr) => {
+        if (closeErr) {
+          rejectPort(closeErr);
+          return;
+        }
+        if (!freePort) {
+          rejectPort(new Error('Failed to allocate an ephemeral port'));
+          return;
+        }
+        resolvePort(freePort);
+      });
+    });
+  });
 }
 
 function inferProjectRoot(entryPoint: string, cwd: string): string {
@@ -125,6 +150,10 @@ export async function startStudioServer(
     options.auth ?? (process.env.FLOWMOTION_NO_AUTH === '1' ? false : !process.env.VITEST);
   const authStore = authEnabled ? new UserAuthStore(projectRoot) : undefined;
 
+  const host = options.host ?? '127.0.0.1';
+  const requestedPort = options.port ?? config.port ?? 3300;
+  const port = requestedPort === 0 ? await allocateEphemeralPort(host) : requestedPort;
+
   const cacheKey = createHash('sha1').update(projectRoot).digest('hex').slice(0, 16);
   const server = await createServer({
     configFile: false,
@@ -146,11 +175,17 @@ export async function startStudioServer(
       ...(config.vitePlugins ?? []),
     ],
     server: {
-      port: options.port ?? config.port ?? 3300,
-      host: options.host ?? '127.0.0.1',
+      port,
+      host,
       open: options.open ?? false,
     },
   });
+
+  if (server.httpServer && 'keepAliveTimeout' in server.httpServer) {
+    // Prevent Node's 5s default keep-alive timeout from resetting pooled poll sockets during heavy bundling
+    server.httpServer.keepAliveTimeout = 65_000;
+    server.httpServer.headersTimeout = 66_000;
+  }
 
   try {
     await server.listen();
@@ -160,7 +195,7 @@ export async function startStudioServer(
   }
   const resolvedUrl =
     server.resolvedUrls?.local[0] ??
-    `http://${options.host ?? '127.0.0.1'}:${options.port ?? config.port ?? 3300}/`;
+    `http://${host}:${port}/`;
 
   return {
     url: resolvedUrl,
